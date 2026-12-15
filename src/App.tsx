@@ -283,9 +283,65 @@ function CopyIcon({ copied }: { copied: boolean }) {
   );
 }
 
+function CodeIcon() {
+  return (
+    <svg
+      className="footer-source-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m8 6-6 6 6 6" />
+      <path d="m16 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+function MotionIcon({ calm }: { calm: boolean }) {
+  if (calm) {
+    return (
+      <svg
+        className="footer-motion-icon"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M2.5 8h11" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      className="footer-motion-icon"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M2 8c1.5-2.4 3-2.4 4.5 0S9.5 10.4 11 8s2-2.4 3 0" />
+    </svg>
+  );
+}
+
 function App() {
   const [manualTheme, setManualTheme] = useState<Theme | null>(null);
   const [solarTheme, setSolarTheme] = useState<Theme>(() => getSolarTheme());
+  const [systemReducedMotion, setSystemReducedMotion] = useState<boolean>(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const [manualCalmMotion, setManualCalmMotion] = useState<boolean | null>(
+    null,
+  );
   const [clockLabel, setClockLabel] = useState<string>(() =>
     formatCentralDateTime(),
   );
@@ -302,6 +358,7 @@ function App() {
   }, []);
 
   const theme = manualTheme ?? solarTheme;
+  const calmMotion = manualCalmMotion ?? systemReducedMotion;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -310,6 +367,25 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.season = season;
   }, [season]);
+
+  useEffect(() => {
+    document.documentElement.dataset.motion = calmMotion ? "calm" : "full";
+  }, [calmMotion]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = (e: MediaQueryListEvent) =>
+      setSystemReducedMotion(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Clear pending copy-toast timer on unmount
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Re-evaluate Central Time date/clock and sunrise/sunset theme every 30s
   useEffect(() => {
@@ -343,7 +419,14 @@ function App() {
     setSeason((prev) => getNextSeason(prev));
   }, []);
 
-  // Keyboard shortcuts: C = copy email, E = email, L = LinkedIn, G = GitHub, S = cycle season, T = toggle theme
+  const handleToggleMotion = useCallback(() => {
+    setManualCalmMotion((prev) => {
+      const active = prev ?? systemReducedMotion;
+      return !active;
+    });
+  }, [systemReducedMotion]);
+
+  // Keyboard shortcuts: C = copy email, E = email, L = LinkedIn, G = GitHub, S = cycle season, T = toggle theme, M = toggle motion
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -377,11 +460,19 @@ function App() {
         case "t":
           handleToggleTheme();
           break;
+        case "m":
+          handleToggleMotion();
+          break;
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleCopyEmail, handleCycleSeason, handleToggleTheme]);
+  }, [
+    handleCopyEmail,
+    handleCycleSeason,
+    handleToggleTheme,
+    handleToggleMotion,
+  ]);
 
   const handleCardPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const el = cardRef.current;
@@ -391,18 +482,6 @@ function App() {
     const y = e.clientY - rect.top;
     el.style.setProperty("--mx", `${x}px`);
     el.style.setProperty("--my", `${y}px`);
-
-    const rx = (y / rect.height - 0.5) * -4.5;
-    const ry = (x / rect.width - 0.5) * 4.5;
-    el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-  };
-
-  const handleCardPointerLeave = () => {
-    const el = cardRef.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
   };
 
   const nextSeasonLabel = SEASON_LABELS[getNextSeason(season)];
@@ -410,8 +489,8 @@ function App() {
   const currentYear = new Date().getFullYear();
 
   const formatFieldNote = (subject: SceneSubject | null): string => {
-    if (subject === "oak") return "Bur oak · Quercus macrocarpa";
-    if (subject === "aronia") return "Red aronia · Aronia arbutifolia";
+    if (subject === "oak") return "Quercus macrocarpa";
+    if (subject === "aronia") return "Aronia arbutifolia";
     if (subject === "celestial") {
       if (theme === "dark") {
         const { phase } = getLunarPhase();
@@ -422,19 +501,42 @@ function App() {
     return "";
   };
 
-  const displayedNote = formatFieldNote(inspected ?? lastSubject);
+  const activeSubject = inspected ?? lastSubject;
+  const displayedNote = formatFieldNote(activeSubject);
+  const isBotanicalNote =
+    activeSubject === "oak" || activeSubject === "aronia";
   const themeTooltip =
     manualTheme === null
       ? `${theme === "dark" ? "Night" : "Day"} (Josh's time, ${tzLabel} · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
       : `${theme === "dark" ? "Night" : "Day"} — click or press T to switch to ${theme === "dark" ? "day" : "night"}`;
+  const motionTooltip = calmMotion
+    ? `Reduced motion${manualCalmMotion === null && systemReducedMotion ? " (system preference)" : ""} · parallax & ripples off — click or press M for full motion`
+    : "Full motion — click or press M for reduced motion";
 
   return (
     <div className="viewport">
       <InteractiveField
         theme={theme}
         season={season}
+        calmMotion={calmMotion}
         onInspect={handleInspect}
       />
+
+      <button
+        type="button"
+        className={`motion-toggle-btn${calmMotion ? " is-calm" : ""}`}
+        onClick={handleToggleMotion}
+        aria-pressed={calmMotion}
+        aria-label={
+          calmMotion
+            ? "Reduced motion enabled. Switch to full motion"
+            : "Full motion enabled. Switch to reduced motion"
+        }
+        title={motionTooltip}
+      >
+        <MotionIcon calm={calmMotion} />
+        <span>{calmMotion ? "Reduced motion" : "Full motion"}</span>
+      </button>
 
       <div className="stage">
         <main
@@ -442,7 +544,6 @@ function App() {
           className="card"
           aria-labelledby="name-heading"
           onPointerMove={handleCardPointerMove}
-          onPointerLeave={handleCardPointerLeave}
         >
           <div className="card-spotlight" aria-hidden="true" />
 
@@ -545,13 +646,23 @@ function App() {
       </div>
 
       <footer className="site-footer">
-        <span className="footer-meta">joshfrie.de · © {currentYear}</span>
+        <span className="footer-meta">© {currentYear} joshfrie.de</span>
         <span
-          className={`footer-note${inspected ? " is-visible" : ""}`}
+          className={`footer-note${inspected ? " is-visible" : ""}${isBotanicalNote ? " is-botanical" : ""}`}
           aria-live="polite"
         >
           {displayedNote}
         </span>
+        <a
+          href="https://github.com/joshua-friede/amplify-vite-website"
+          className="footer-source"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="View website source code on GitHub (opens in new tab)"
+        >
+          <CodeIcon />
+          <span>Source</span>
+        </a>
       </footer>
     </div>
   );

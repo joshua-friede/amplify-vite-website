@@ -13,6 +13,7 @@ export type SceneSubject = "oak" | "aronia" | "celestial";
 interface InteractiveFieldProps {
   theme: Theme;
   season: Season;
+  calmMotion?: boolean;
   onInspect?: (subject: SceneSubject | null) => void;
 }
 
@@ -959,14 +960,20 @@ function drawWoodlandHorizon(
 export function InteractiveField({
   theme,
   season,
+  calmMotion = false,
   onInspect,
 }: InteractiveFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<Theme>(theme);
   const seasonRef = useRef<Season>(season);
+  const calmMotionRef = useRef<boolean>(calmMotion);
   const onInspectRef = useRef(onInspect);
   const particlesRef = useRef<Particle[]>([]);
   const oakRef = useRef<BurOakModel | null>(null);
+
+  useEffect(() => {
+    calmMotionRef.current = calmMotion;
+  }, [calmMotion]);
 
   useEffect(() => {
     onInspectRef.current = onInspect;
@@ -1035,7 +1042,8 @@ export function InteractiveField({
       y: number,
       target: HTMLElement | null,
     ): SceneSubject | null => {
-      if (target?.closest(".card, .site-footer")) return null;
+      if (target?.closest(".card, .site-footer, .motion-toggle-btn"))
+        return null;
 
       // 1. Upper-right Moon / Sun
       const s = seasonRef.current;
@@ -1113,6 +1121,8 @@ export function InteractiveField({
       const target = e.target as HTMLElement | null;
       if (target?.closest("a, button")) return;
       reportInspection(hitTestScene(e.clientX, e.clientY, target));
+      if (calmMotionRef.current) return;
+
       ripples.push({ x: e.clientX, y: e.clientY, born: performance.now() });
       if (ripples.length > 5) ripples.shift();
 
@@ -1136,7 +1146,9 @@ export function InteractiveField({
 
       ctx.clearRect(0, 0, width, height);
 
-      if (pointer.active && !staticOnly) {
+      const calm = calmMotionRef.current;
+
+      if (pointer.active && !staticOnly && !calm) {
         pointer.x += (pointer.tx - pointer.x) * 0.12;
         pointer.y += (pointer.ty - pointer.y) * 0.12;
         pointer.vx *= 0.88;
@@ -1144,12 +1156,12 @@ export function InteractiveField({
       }
 
       for (let i = ripples.length - 1; i >= 0; i--) {
-        if (now - ripples[i].born > 1500) {
+        if (calm || now - ripples[i].born > 1500) {
           ripples.splice(i, 1);
         }
       }
 
-      if (pointer.active && !staticOnly) {
+      if (pointer.active && !staticOnly && !calm) {
         const glow = ctx.createRadialGradient(
           pointer.x,
           pointer.y,
@@ -1165,7 +1177,11 @@ export function InteractiveField({
         ctx.fillRect(0, 0, width, height);
       }
 
-      const pointerNormX = pointer.x / (width || 1);
+      const activePointer = calm
+        ? { x: width * 0.5, y: height * 0.5, active: false }
+        : pointer;
+      const pointerNormX = calm ? 0.5 : pointer.x / (width || 1);
+      const horizonPointerX = calm ? width * 0.5 : pointer.x;
 
       // 0. Celestial sky layer (Sun + wispy clouds in Day; Crescent Moon + quiet stars in Night)
       drawSkyCelestials(
@@ -1186,7 +1202,7 @@ export function InteractiveField({
         height,
         now,
         staticOnly,
-        pointer,
+        activePointer,
         ripples,
         palette,
         "far",
@@ -1199,14 +1215,22 @@ export function InteractiveField({
         height,
         now,
         staticOnly,
-        pointer.x,
+        horizonPointerX,
         palette,
       );
 
       // 3. Ancient Bur Oak (clipped along the foreground earth ridge so roots plant seamlessly)
       if (oakRef.current) {
         ctx.save();
-        clipAboveGroundRidge(ctx, width, height, now, staticOnly, pointer.x, 3);
+        clipAboveGroundRidge(
+          ctx,
+          width,
+          height,
+          now,
+          staticOnly,
+          horizonPointerX,
+          3,
+        );
         drawBurOak(
           ctx,
           oakRef.current,
@@ -1226,7 +1250,7 @@ export function InteractiveField({
         height,
         now,
         staticOnly,
-        pointer,
+        activePointer,
         ripples,
         palette,
         "mid",
@@ -1239,7 +1263,7 @@ export function InteractiveField({
         height,
         now,
         staticOnly,
-        pointer,
+        activePointer,
         ripples,
         palette,
         "near",
@@ -1247,7 +1271,15 @@ export function InteractiveField({
 
       // 6. Red Aronia shrub (clipped cleanly along the foreground earth ridge above the footer)
       ctx.save();
-      clipAboveGroundRidge(ctx, width, height, now, staticOnly, pointer.x, 2);
+      clipAboveGroundRidge(
+        ctx,
+        width,
+        height,
+        now,
+        staticOnly,
+        horizonPointerX,
+        2,
+      );
       drawRedAronia(
         ctx,
         width,
@@ -1321,7 +1353,7 @@ export function InteractiveField({
             p.angle += p.spin;
           }
 
-          if (pointer.active) {
+          if (pointer.active && !calm) {
             const dx = p.x - pointer.x;
             const dy = p.y - pointer.y;
             const dist = Math.hypot(dx, dy);
