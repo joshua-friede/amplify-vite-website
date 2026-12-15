@@ -441,6 +441,10 @@ export function buildBurOak(w: number, h: number): BurOakModel {
   const isMobile = w < 720;
   const leafScale = isMobile ? 0.78 : Math.min(1.18, Math.max(0.9, w / 1150));
 
+  /**
+   * Real oak leaves grow in clustered terminal rosettes directly from twig tips/nodes,
+   * fanning outward along the branch direction (never floating detached in mid-air).
+   */
   function pushLeafCluster(
     x: number,
     y: number,
@@ -450,13 +454,14 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     depth: number,
   ) {
     for (let i = 0; i < count; i++) {
-      const spread = (rand() - 0.5) * 1.9;
-      const dist = (6 + rand() * 18) * leafScale;
+      const fanFrac = count === 1 ? 0 : i / (count - 1) - 0.5; // -0.5 .. +0.5
+      const fanAngle = fanFrac * 2.1 + (rand() - 0.5) * 0.28;
+      // Rotate leaf so its apex (-y in local space) points outward along baseAngle + fanAngle
       leafAnchors.push({
-        x: x + Math.cos(baseAngle + spread) * dist,
-        y: y + Math.sin(baseAngle + spread) * dist,
-        size: (8.5 + rand() * 6.5) * scaleMul * leafScale,
-        angle: baseAngle + Math.PI * 0.5 + spread * 0.7,
+        x,
+        y,
+        size: (8.2 + rand() * 4.4) * scaleMul * leafScale,
+        angle: baseAngle + fanAngle + Math.PI / 2,
         colorIdx: Math.floor(rand() * 4),
         phase: rand() * Math.PI * 2,
         depth,
@@ -483,14 +488,20 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     segments.push({ x, y, mx, my, ex, ey, wStart, wEnd, depth });
 
     if (depth >= 2) {
+      // Terminal rosette attached right at twig tip
       pushLeafCluster(
         ex,
         ey,
         angle,
-        depth === maxDepth ? 4 : 2,
-        depth === maxDepth ? 0.92 : 1.05,
+        depth === maxDepth ? 4 : 3,
+        depth === maxDepth ? 0.92 : 1.0,
         depth,
       );
+      // Side pair attached right at mid-twig node for natural leafy branch fullness
+      if (depth === maxDepth) {
+        pushLeafCluster(mx, my, angle - 0.55, 1, 0.86, depth);
+        pushLeafCluster(mx, my, angle + 0.55, 1, 0.86, depth);
+      }
       if (depth === 2 && rand() < 0.45) {
         acornAnchors.push({
           x: mx,
@@ -654,22 +665,25 @@ export function drawBurOak(
   // Quiet atmospheric backdrop layer so the center card stays the focal point
   const layer = isDark ? 0.5 : 0.72;
 
-  // 1. Back oak leaves
+  // 1. Back oak leaves (anchored at petiole base directly onto twig nodes, synced to twig sway)
   if (season !== "winter") {
     for (let i = 0; i < tree.leafAnchors.length; i += 2) {
       const lf = tree.leafAnchors[i];
-      const sw = sway * (lf.depth * 0.22);
-      const flutter = staticOnly ? 0 : Math.sin(t * 1.35 + lf.phase) * 0.06;
+      const sw = sway * ((lf.depth + 1) * 0.18);
+      const flutter = staticOnly ? 0 : Math.sin(t * 1.35 + lf.phase) * 0.05;
+      const leafS = lf.size * (season === "spring" ? 0.78 : 1);
       ctx.save();
       ctx.translate(lf.x + sw, lf.y);
       ctx.rotate(lf.angle + flutter);
+      // Offset so the leaf's petiole base (y = +1.08*s) attaches directly to the twig node
+      ctx.translate(0, -1.08 * leafS);
       drawOakLeafShape(
         ctx,
-        lf.size * (season === "spring" ? 0.78 : 1),
+        leafS,
         pal.oakLeaves[lf.colorIdx % pal.oakLeaves.length],
-        (season === "spring" ? 0.65 : 0.72) * layer,
+        (season === "spring" ? 0.68 : 0.76) * layer,
         isDark,
-        false,
+        true,
       );
       ctx.restore();
     }
@@ -803,22 +817,24 @@ export function drawBurOak(
     }
   }
 
-  // 5. Foreground oak leaves (plus occasional dry marcescent leaves clinging in Winter)
+  // 5. Foreground oak leaves (petiole-attached to twig tips, plus occasional dry winter leaves)
   for (let i = 1; i < tree.leafAnchors.length; i += 2) {
     const lf = tree.leafAnchors[i];
     if (season === "winter" && i % 11 !== 1) continue;
-    const sw = sway * (lf.depth * 0.24);
-    const flutter = staticOnly ? 0 : Math.sin(t * 1.45 + lf.phase) * 0.07;
+    const sw = sway * ((lf.depth + 1) * 0.18);
+    const flutter = staticOnly ? 0 : Math.sin(t * 1.45 + lf.phase) * 0.06;
+    const leafS = lf.size * (season === "spring" ? 0.76 : 0.96);
     ctx.save();
     ctx.translate(lf.x + sw, lf.y);
     ctx.rotate(lf.angle + flutter);
+    ctx.translate(0, -1.08 * leafS);
     drawOakLeafShape(
       ctx,
-      lf.size * (season === "spring" ? 0.76 : 0.96),
+      leafS,
       pal.oakLeaves[lf.colorIdx % pal.oakLeaves.length],
-      (season === "winter" ? 0.55 : 0.76) * layer,
+      (season === "winter" ? 0.55 : 0.8) * layer,
       isDark,
-      false,
+      true,
     );
     ctx.restore();
   }
@@ -826,25 +842,55 @@ export function drawBurOak(
   ctx.globalAlpha = 1;
 }
 
+/**
+ * Elliptical Red Aronia leaf pivoting directly from its petiole base at (x, y)
+ * and extending outward along `angle` (0 = pointing right along +x, like atan2).
+ */
 function drawAroniaLeaf(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  s: number,
+  len: number,
   angle: number,
   color: string,
+  stemColor: string,
   alpha: number,
+  isDark: boolean,
 ) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+
+  // Short petiole connecting blade cleanly to the woody stem
+  const petiole = len * 0.2;
+  ctx.globalAlpha = alpha * 0.85;
+  ctx.strokeStyle = stemColor;
+  ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(0.8, len * 0.065);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(petiole, 0);
+  ctx.stroke();
+
+  // Elliptical pointed Aronia leaf blade extending from petiole to tip
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(0, -s);
-  ctx.quadraticCurveTo(s * 0.62, -s * 0.2, 0, s);
-  ctx.quadraticCurveTo(-s * 0.62, -s * 0.2, 0, -s);
+  ctx.moveTo(petiole, 0);
+  ctx.quadraticCurveTo(petiole + len * 0.45, -len * 0.34, petiole + len, 0);
+  ctx.quadraticCurveTo(petiole + len * 0.45, len * 0.34, petiole, 0);
+  ctx.closePath();
   ctx.fill();
+
+  // Subtle central midrib vein
+  ctx.globalAlpha = alpha * 0.32;
+  ctx.strokeStyle = isDark ? "#120d0b" : "#fffcf8";
+  ctx.lineWidth = Math.max(0.5, len * 0.04);
+  ctx.beginPath();
+  ctx.moveTo(petiole, 0);
+  ctx.lineTo(petiole + len * 0.84, 0);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -1020,9 +1066,11 @@ export function drawRedAronia(
     ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
     ctx.stroke();
 
-    const steps = [0.42, 0.6, 0.78, 0.95];
-    for (let k = 0; k < steps.length; k++) {
-      const u = steps[k];
+    // Alternate phyllotaxis along the actual Bézier tangent of each arching stem
+    const nodes = [0.3, 0.44, 0.58, 0.72, 0.85, 0.97];
+    const isDark = theme === "dark";
+    for (let k = 0; k < nodes.length; k++) {
+      const u = nodes[k];
       const inv = 1 - u;
       const bx =
         inv ** 3 * p0[0] +
@@ -1035,41 +1083,84 @@ export function drawRedAronia(
         3 * inv * u ** 2 * p2[1] +
         u ** 3 * p3[1];
 
+      // Exact cubic Bézier derivative for natural leaf-to-stem attachment angle
+      const dtx =
+        3 * inv * inv * (p1[0] - p0[0]) +
+        6 * inv * u * (p2[0] - p1[0]) +
+        3 * u * u * (p3[0] - p2[0]);
+      const dty =
+        3 * inv * inv * (p1[1] - p0[1]) +
+        6 * inv * u * (p2[1] - p1[1]) +
+        3 * u * u * (p3[1] - p2[1]);
+      const tangent = Math.atan2(dty, dtx);
+
       if (season !== "winter" && pal.aroniaLeaves.length > 0) {
         const lCol = pal.aroniaLeaves[(i + k) % pal.aroniaLeaves.length];
-        drawAroniaLeaf(
-          ctx,
-          bx - 6 * scale,
-          by - 4 * scale,
-          9.5 * scale,
-          -0.7 + k * 0.2,
-          lCol,
-          0.74 * layer,
-        );
-        drawAroniaLeaf(
-          ctx,
-          bx + 6 * scale,
-          by + 3 * scale,
-          8.6 * scale,
-          0.8 - k * 0.15,
-          lCol,
-          0.7 * layer,
-        );
+        const sizeFade = 1.05 - u * 0.28; // slightly smaller fresh leaves near growing tip
+        const leafLen = 17.5 * scale * sizeFade;
+        const side = (k + i) % 2 === 0 ? -1 : 1;
+
+        if (k === nodes.length - 1) {
+          // Graceful terminal leaf extending along the growing tip
+          drawAroniaLeaf(
+            ctx,
+            bx,
+            by,
+            leafLen * 0.9,
+            tangent,
+            lCol,
+            pal.aroniaStem,
+            0.78 * layer,
+            isDark,
+          );
+        } else {
+          // Alternate leaf attached directly to the stem node at ~38° off the tangent
+          drawAroniaLeaf(
+            ctx,
+            bx,
+            by,
+            leafLen,
+            tangent + side * 0.66,
+            lCol,
+            pal.aroniaStem,
+            0.8 * layer,
+            isDark,
+          );
+          // Smaller opposite companion leaf slightly offset for lushness on mid-stem nodes
+          if (k >= 1 && k <= 3) {
+            drawAroniaLeaf(
+              ctx,
+              bx,
+              by,
+              leafLen * 0.78,
+              tangent - side * 0.78,
+              pal.aroniaLeaves[(i + k + 1) % pal.aroniaLeaves.length],
+              pal.aroniaStem,
+              0.68 * layer,
+              isDark,
+            );
+          }
+        }
       }
 
-      if (season === "spring" && k >= 2) {
-        drawAroniaFlower(ctx, bx, by - 3 * scale, 5.5 * scale, pal, layer);
-        drawAroniaFlower(
-          ctx,
-          bx + 8 * scale,
-          by + 2 * scale,
-          4.5 * scale,
-          pal,
-          layer,
-        );
+      if (season === "spring" && k >= 3) {
+        drawAroniaFlower(ctx, bx, by - 3 * scale, 5.4 * scale, pal, layer);
+        if (k === 4) {
+          drawAroniaFlower(
+            ctx,
+            bx + Math.cos(tangent + 0.8) * 7 * scale,
+            by + Math.sin(tangent + 0.8) * 7 * scale,
+            4.5 * scale,
+            pal,
+            layer,
+          );
+        }
       }
 
-      if ((season === "autumn" || season === "winter") && k >= 2) {
+      if (
+        (season === "autumn" || season === "winter") &&
+        (k === 3 || k === 5)
+      ) {
         drawAroniaBerryCluster(
           ctx,
           bx,

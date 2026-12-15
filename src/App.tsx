@@ -390,10 +390,10 @@ function App() {
   };
 
   const nextSeasonLabel = SEASON_LABELS[getNextSeason(season)];
-  const { sunriseHour, sunsetHour } = getSolarWindow();
+  const { sunriseHour, sunsetHour, tzLabel } = getSolarWindow();
   const themeTooltip =
     manualTheme === null
-      ? `${theme === "dark" ? "Night" : "Day"} (auto · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
+      ? `${theme === "dark" ? "Night" : "Day"} (${tzLabel} · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
       : `Switch to ${theme === "dark" ? "light" : "dark"} theme (T)`;
 
   return (
