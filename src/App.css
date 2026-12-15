@@ -17,9 +17,10 @@
   --text-secondary: #4a5565;
   --text-muted: #6b7688;
   --accent: #2c6cb0;
-  --led-core: #ecfeff;
-  --led: #06b6d4;
-  --led-glow: rgba(6, 182, 212, 0.55);
+  --led-core: #bfdbfe;
+  --led: #2563eb;
+  --led-edge: #1e40af;
+  --led-glow: rgba(37, 99, 235, 0.55);
   --success: #059669;
   --kbd-bg: rgba(15, 23, 42, 0.05);
 
@@ -31,9 +32,10 @@
 }
 
 :root[data-theme="dark"] {
-  --led-core: #f0fdff;
-  --led: #38f2ff;
-  --led-glow: rgba(56, 242, 255, 0.85);
+  --led-core: #dbeafe;
+  --led: #3b82f6;
+  --led-edge: #1d4ed8;
+  --led-glow: rgba(59, 130, 246, 0.9);
 }
 
 /* ---------- SPRING ---------- */
@@ -349,8 +351,8 @@ body {
   background: radial-gradient(
     circle at 36% 32%,
     var(--led-core) 0%,
-    var(--led) 64%,
-    color-mix(in srgb, var(--led) 78%, #022c3a) 100%
+    var(--led) 58%,
+    var(--led-edge) 100%
   );
   box-shadow: 0 0 6px var(--led-glow);
   animation: led-breathe 4.4s ease-in-out infinite;
