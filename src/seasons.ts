@@ -110,6 +110,13 @@ export function getSolarTheme(date = new Date()): Theme {
     : "dark";
 }
 
+export function formatCentralTime(date = new Date()): string {
+  const clock = getCentralClock(date);
+  const suffix = clock.hour >= 12 ? "PM" : "AM";
+  const hours12 = clock.hour % 12 || 12;
+  return `${hours12}:${String(clock.minute).padStart(2, "0")} ${suffix} ${clock.tzLabel}`;
+}
+
 export function formatHour(decimalHour: number): string {
   const totalMinutes = Math.round(decimalHour * 60);
   const hours24 = ((Math.floor(totalMinutes / 60) % 24) + 24) % 24;

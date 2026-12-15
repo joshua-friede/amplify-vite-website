@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { InteractiveField } from "./components/InteractiveField";
 import {
+  formatCentralTime,
   formatHour,
   getCurrentSeason,
   getNextSeason,
@@ -280,6 +281,9 @@ function CopyIcon({ copied }: { copied: boolean }) {
 function App() {
   const [manualTheme, setManualTheme] = useState<Theme | null>(null);
   const [solarTheme, setSolarTheme] = useState<Theme>(() => getSolarTheme());
+  const [clockLabel, setClockLabel] = useState<string>(() =>
+    formatCentralTime(),
+  );
   const [season, setSeason] = useState<Season>(getCurrentSeason);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
@@ -295,11 +299,13 @@ function App() {
     document.documentElement.dataset.season = season;
   }, [season]);
 
-  // Re-evaluate sunrise/sunset theme every minute while in automatic solar mode
+  // Re-evaluate Central Time clock and sunrise/sunset theme every minute
   useEffect(() => {
     const intervalId = window.setInterval(() => {
-      setSolarTheme(getSolarTheme());
-    }, 60_000);
+      const now = new Date();
+      setSolarTheme(getSolarTheme(now));
+      setClockLabel(formatCentralTime(now));
+    }, 30_000);
     return () => window.clearInterval(intervalId);
   }, []);
 
@@ -431,10 +437,11 @@ function App() {
                   type="button"
                   className="control-btn"
                   onClick={handleToggleTheme}
-                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme (currently ${clockLabel})`}
                   title={themeTooltip}
                 >
                   <ThemeIcon theme={theme} />
+                  <span className="season-label">{clockLabel}</span>
                 </button>
               </div>
             </div>
