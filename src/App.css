@@ -334,18 +334,58 @@ body {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.ambient-clock {
+.bar-left {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  white-space: nowrap;
+  gap: 0.95rem;
+  min-width: 0;
 }
 
-.ambient-clock-text {
+.power-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: color-mix(in srgb, var(--dot) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dot) 24%, transparent);
+  transition:
+    background-color 280ms ease,
+    border-color 280ms ease;
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 32%,
+    color-mix(in srgb, #ffffff 55%, var(--dot)) 0%,
+    var(--dot) 62%,
+    color-mix(in srgb, var(--dot) 78%, #000000) 100%
+  );
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--dot) 75%, transparent),
+    0 0 14px color-mix(in srgb, var(--dot) 38%, transparent);
+  animation: led-breathe 4.4s ease-in-out infinite;
+  transition: background 280ms ease;
+}
+
+.bar-divider {
+  width: 1px;
+  height: 20px;
+  flex-shrink: 0;
+  background-color: var(--border-subtle);
+}
+
+.ambient-clock {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.125rem;
+  white-space: nowrap;
 }
 
 .ambient-clock-label {
@@ -365,16 +405,6 @@ body {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
   color: var(--text-muted);
-}
-
-.pulse-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background-color: var(--dot);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--dot) 70%, transparent);
-  transition: background-color 280ms ease;
 }
 
 .bar-controls {
@@ -632,10 +662,30 @@ button:focus-visible {
   }
 }
 
+@keyframes led-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow:
+      0 0 6px color-mix(in srgb, var(--dot) 80%, transparent),
+      0 0 14px color-mix(in srgb, var(--dot) 40%, transparent);
+  }
+  50% {
+    opacity: 0.76;
+    box-shadow:
+      0 0 4px color-mix(in srgb, var(--dot) 55%, transparent),
+      0 0 8px color-mix(in srgb, var(--dot) 20%, transparent);
+  }
+}
+
 @media (max-width: 440px) {
   .card-bar {
     padding-left: 1.125rem;
     padding-right: 0.75rem;
+  }
+
+  .bar-left {
+    gap: 0.65rem;
   }
 
   .identity,
@@ -659,6 +709,10 @@ button:focus-visible {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .pulse-dot {
+    animation: none;
   }
 
   .card {

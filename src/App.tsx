@@ -418,13 +418,16 @@ function App() {
 
           <div className="card-inner">
             <div className="card-bar">
-              <div
-                className="ambient-clock"
-                title={`Josh's time (${tzLabel}) · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}`}
-                aria-label={`Josh's time: ${clockLabel} ${tzLabel}`}
-              >
-                <span className="pulse-dot" aria-hidden="true" />
-                <div className="ambient-clock-text">
+              <div className="bar-left">
+                <span className="power-indicator" aria-hidden="true">
+                  <span className="pulse-dot" />
+                </span>
+                <span className="bar-divider" aria-hidden="true" />
+                <div
+                  className="ambient-clock"
+                  title={`Josh's time (${tzLabel}) · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}`}
+                  aria-label={`Josh's time: ${clockLabel} ${tzLabel}`}
+                >
                   <span className="ambient-clock-label">Josh&apos;s time</span>
                   <span className="ambient-clock-value">{clockLabel}</span>
                 </div>
