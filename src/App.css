@@ -15,14 +15,10 @@
   --accent: #2c6cb0;
   --led: #165dff;
   --led-shadow-low:
-    0 0 4px rgba(22, 93, 255, 0.85),
-    0 0 9px rgba(22, 93, 255, 0.42);
+    0 0 4px rgba(22, 93, 255, 0.85), 0 0 9px rgba(22, 93, 255, 0.42);
   --led-shadow-peak:
-    0 0 5px rgba(40, 120, 255, 1),
-    0 0 11px rgba(22, 93, 255, 0.82),
+    0 0 5px rgba(40, 120, 255, 1), 0 0 11px rgba(22, 93, 255, 0.82),
     0 0 16px rgba(22, 93, 255, 0.38);
-  --success: #059669;
-  --kbd-bg: rgba(15, 23, 42, 0.05);
 
   --font-sans:
     "Segoe UI Variable Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -62,8 +58,6 @@
   --text-secondary: #a2b8ab;
   --text-muted: #70887b;
   --accent: #f29eb2;
-  --success: #65c694;
-  --kbd-bg: rgba(164, 204, 182, 0.12);
 }
 
 /* ---------- SUMMER ---------- */
@@ -96,8 +90,6 @@
   --text-secondary: #a8b9a6;
   --text-muted: #738874;
   --accent: #f4ce62;
-  --success: #86efac;
-  --kbd-bg: rgba(178, 204, 168, 0.12);
 }
 
 /* ---------- AUTUMN ---------- */
@@ -128,8 +120,6 @@
   --text-secondary: #c4ab99;
   --text-muted: #8c7464;
   --accent: #f59e42;
-  --success: #6ee7b7;
-  --kbd-bg: rgba(219, 173, 138, 0.12);
 }
 
 /* ---------- WINTER ---------- */
@@ -160,8 +150,6 @@
   --text-secondary: #9fb2c9;
   --text-muted: #6b7f98;
   --accent: #93c5fd;
-  --success: #6ee7b7;
-  --kbd-bg: rgba(168, 196, 230, 0.12);
 }
 
 body {
@@ -482,7 +470,10 @@ body {
 .name {
   margin: 0;
   font-family:
-    "Segoe UI Variable Display", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Segoe UI Variable Display",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
     sans-serif;
   font-size: 2.05rem;
   font-weight: 400;
@@ -507,7 +498,9 @@ body {
 
 .link-item {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.15rem;
   border-bottom: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
 }
 
@@ -515,40 +508,24 @@ body {
   border-bottom: none;
 }
 
-.link-row {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.9rem 0.35rem;
-  border-radius: 3px;
-  text-decoration: none;
-  color: var(--text);
-  transition: background-color var(--transition);
-}
-
-.link-row:hover {
-  background-color: var(--card-hover);
-}
-
 .link-left {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.7rem;
   flex-shrink: 0;
+  color: var(--text);
+  text-decoration: none;
 }
 
 .icon {
   width: 16px;
   height: 16px;
-  color: var(--text-secondary);
-  transition: color var(--transition);
+  color: var(--text-muted);
+  transition: color 220ms ease;
 }
 
-.link-row:hover .icon {
-  color: var(--accent);
+.link-item:hover .icon {
+  color: var(--text);
 }
 
 .link-label {
@@ -557,110 +534,100 @@ body {
   color: var(--text);
 }
 
-.link-right {
+.link-handle-copy {
+  margin-left: auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
+  gap: 0.35rem;
+  padding: 0.2rem 0.25rem;
+  cursor: pointer;
+}
+
+.handle-copy-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  opacity: 0;
+  transition:
+    opacity 220ms ease,
+    color 220ms ease;
+}
+
+.link-handle-copy:hover .handle-copy-indicator,
+.link-handle-copy:focus-visible .handle-copy-indicator {
+  opacity: 0.48;
+}
+
+.link-handle-copy.is-copied .handle-copy-indicator {
+  opacity: 0.78;
   color: var(--text-secondary);
 }
 
 .link-handle {
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.75rem;
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--transition);
+  user-select: text;
+  -webkit-user-select: text;
+  transition: color 220ms ease;
 }
 
-.link-row:hover .link-handle {
+.link-handle-copy:hover .link-handle,
+.link-item:hover .link-handle {
   color: var(--text);
 }
 
-.kbd {
+.link-actions {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background-color: var(--kbd-bg);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  line-height: 1;
-  color: var(--text-muted);
-  opacity: 0;
-  transform: translateY(1px);
-  transition:
-    opacity var(--transition),
-    transform var(--transition);
-}
-
-.link-row:hover .kbd,
-.link-row:focus-visible .kbd {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.arrow {
-  width: 13px;
-  height: 13px;
   flex-shrink: 0;
-  opacity: 0.6;
-  transition:
-    transform var(--transition),
-    opacity var(--transition),
-    color var(--transition);
 }
 
-.link-row:hover .arrow {
-  opacity: 1;
-  color: var(--accent);
-  transform: translate(1.5px, -1.5px);
-}
-
-.copy-btn {
+.row-action-btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 3px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  opacity: 0.65;
+  text-decoration: none;
   cursor: pointer;
   transition:
-    background-color var(--transition),
-    color var(--transition);
+    opacity 220ms ease,
+    color 220ms ease;
 }
 
-.copy-btn:hover {
-  background-color: var(--card-hover);
+.row-action-btn:hover {
+  opacity: 1;
   color: var(--text);
 }
 
-.copy-btn.is-copied {
-  color: var(--success);
+.arrow {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .copy-icon {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
 }
 
-.status-toast {
-  height: 1.5rem;
-  margin-top: 0.875rem;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--success);
-  letter-spacing: 0.01em;
+.action-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .site-footer {
@@ -745,7 +712,6 @@ body {
 
 .footer-source:hover .footer-source-icon {
   opacity: 1;
-  color: var(--accent);
 }
 
 .motion-toggle-btn {
@@ -768,8 +734,7 @@ body {
   opacity: 0.58;
   white-space: nowrap;
   cursor: pointer;
-  text-shadow: 0 1px 10px
-    color-mix(in srgb, var(--bg) 88%, transparent);
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--bg) 88%, transparent);
   transition:
     opacity var(--transition),
     color var(--transition);
@@ -822,7 +787,8 @@ body {
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+.link-handle-copy:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -878,10 +844,6 @@ button:focus-visible {
     margin-right: 1.125rem;
   }
 
-  .kbd {
-    display: none;
-  }
-
   .name {
     font-size: 1.85rem;
   }
@@ -890,8 +852,4 @@ button:focus-visible {
 /* Under calm motion, disable sudden entrance slide/scale while keeping gentle ambient calm */
 :root[data-motion="calm"] .card {
   animation: none;
-}
-
-:root[data-motion="calm"] .link-row:hover .arrow {
-  transform: none;
 }

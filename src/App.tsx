@@ -21,13 +21,12 @@ import type { ContactChannel } from "./types";
 
 const EMAIL_ADDRESS = "contact@joshfrie.de";
 
-const CHANNELS: (ContactChannel & { shortcut: string })[] = [
+const CHANNELS: ContactChannel[] = [
   {
     id: "email",
     label: "Email",
     handle: EMAIL_ADDRESS,
     href: `mailto:${EMAIL_ADDRESS}`,
-    shortcut: "E",
   },
   {
     id: "linkedin",
@@ -35,7 +34,6 @@ const CHANNELS: (ContactChannel & { shortcut: string })[] = [
     handle: "in/joshua-friede",
     href: "https://www.linkedin.com/in/joshua-friede",
     external: true,
-    shortcut: "L",
   },
   {
     id: "github",
@@ -43,7 +41,6 @@ const CHANNELS: (ContactChannel & { shortcut: string })[] = [
     handle: "github.com/joshua-friede",
     href: "https://github.com/joshua-friede",
     external: true,
-    shortcut: "G",
   },
 ];
 
@@ -248,6 +245,24 @@ function ArrowUpRightIcon() {
   );
 }
 
+function SendIcon() {
+  return (
+    <svg
+      className="action-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+      <path d="m21.854 2.147-10.94 10.939" />
+    </svg>
+  );
+}
+
 function CopyIcon({ copied }: { copied: boolean }) {
   if (copied) {
     return (
@@ -346,7 +361,7 @@ function App() {
     formatCentralDateTime(),
   );
   const [season, setSeason] = useState<Season>(getCurrentSeason);
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState<ContactChannel["id"] | null>(null);
   const [inspected, setInspected] = useState<SceneSubject | null>(null);
   const [lastSubject, setLastSubject] = useState<SceneSubject | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
@@ -404,16 +419,26 @@ function App() {
     });
   }, []);
 
-  const handleCopyEmail = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(EMAIL_ADDRESS);
-      setCopied(true);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable; mailto link remains directly accessible.
-    }
-  }, []);
+  const handleCopyChannel = useCallback(
+    async (id: ContactChannel["id"], value: string) => {
+      try {
+        await navigator.clipboard.writeText(value);
+        setCopiedId(id);
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => {
+          setCopiedId(null);
+        }, 1400);
+      } catch {
+        // Clipboard unavailable; links remain directly selectable and accessible.
+      }
+    },
+    [],
+  );
+
+  const handleCopyEmail = useCallback(
+    () => handleCopyChannel("email", EMAIL_ADDRESS),
+    [handleCopyChannel],
+  );
 
   const handleCycleSeason = useCallback(() => {
     setSeason((prev) => getNextSeason(prev));
@@ -503,8 +528,7 @@ function App() {
 
   const activeSubject = inspected ?? lastSubject;
   const displayedNote = formatFieldNote(activeSubject);
-  const isBotanicalNote =
-    activeSubject === "oak" || activeSubject === "aronia";
+  const isBotanicalNote = activeSubject === "oak" || activeSubject === "aronia";
   const themeTooltip =
     manualTheme === null
       ? `${theme === "dark" ? "Night" : "Day"} (Josh's time, ${tzLabel} · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
@@ -593,56 +617,94 @@ function App() {
 
             <nav aria-label="Links">
               <ul className="links">
-                {CHANNELS.map((channel) => (
-                  <li className="link-item" key={channel.id}>
-                    <a
-                      href={channel.href}
-                      className="link-row"
-                      {...(channel.external
-                        ? { target: "_blank", rel: "noopener noreferrer" }
-                        : {})}
-                      aria-label={
-                        channel.external
-                          ? `${channel.label}: ${channel.handle} (opens in new tab)`
-                          : `${channel.label}: ${channel.handle}`
-                      }
-                    >
-                      <span className="link-left">
-                        <ChannelIcon id={channel.id} />
-                        <span className="link-label">{channel.label}</span>
-                      </span>
-                      <span className="link-right">
-                        <span className="link-handle">{channel.handle}</span>
-                        <kbd className="kbd" aria-hidden="true">
-                          {channel.shortcut}
-                        </kbd>
-                        {channel.external && <ArrowUpRightIcon />}
-                      </span>
-                    </a>
+                {CHANNELS.map((channel) => {
+                  const isCopied = copiedId === channel.id;
+                  const copyValue =
+                    channel.id === "email" ? EMAIL_ADDRESS : channel.href;
 
-                    {channel.id === "email" && (
-                      <button
-                        type="button"
-                        className={`copy-btn${copied ? " is-copied" : ""}`}
-                        onClick={handleCopyEmail}
+                  const onCopyClick = () => {
+                    if (window.getSelection()?.toString()) return;
+                    void handleCopyChannel(channel.id, copyValue);
+                  };
+
+                  const onCopyKeyDown = (
+                    e: React.KeyboardEvent<HTMLSpanElement>,
+                  ) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void handleCopyChannel(channel.id, copyValue);
+                    }
+                  };
+
+                  return (
+                    <li className="link-item" key={channel.id}>
+                      {channel.external ? (
+                        <a
+                          href={channel.href}
+                          className="link-left"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${channel.label}: ${channel.handle} (opens in new tab)`}
+                        >
+                          <ChannelIcon id={channel.id} />
+                          <span className="link-label">{channel.label}</span>
+                        </a>
+                      ) : (
+                        <span className="link-left">
+                          <ChannelIcon id={channel.id} />
+                          <span className="link-label">{channel.label}</span>
+                        </span>
+                      )}
+
+                      <span
+                        className={`link-handle-copy${isCopied ? " is-copied" : ""}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={onCopyClick}
+                        onKeyDown={onCopyKeyDown}
                         aria-label={
-                          copied ? "Email address copied" : "Copy email address"
+                          isCopied
+                            ? `${channel.label} copied`
+                            : `Copy ${channel.label}: ${channel.handle}`
                         }
-                        title={copied ? "Copied" : "Copy email (C)"}
                       >
-                        <CopyIcon copied={copied} />
-                      </button>
-                    )}
-                  </li>
-                ))}
+                        <span
+                          className="handle-copy-indicator"
+                          aria-hidden="true"
+                        >
+                          <CopyIcon copied={isCopied} />
+                        </span>
+                        <span className="link-handle">{channel.handle}</span>
+                      </span>
+
+                      <div className="link-actions">
+                        {channel.id === "email" ? (
+                          <a
+                            href={channel.href}
+                            className="row-action-btn"
+                            aria-label={`Send email to ${EMAIL_ADDRESS}`}
+                          >
+                            <SendIcon />
+                          </a>
+                        ) : (
+                          <a
+                            href={channel.href}
+                            className="row-action-btn"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open ${channel.label} (opens in new tab)`}
+                          >
+                            <ArrowUpRightIcon />
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
           </div>
         </main>
-
-        <div className="status-toast" role="status" aria-live="polite">
-          {copied ? "Copied contact@joshfrie.de" : ""}
-        </div>
       </div>
 
       <footer className="site-footer">
