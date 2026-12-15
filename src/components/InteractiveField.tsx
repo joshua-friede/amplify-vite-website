@@ -967,6 +967,7 @@ export function InteractiveField({
   const onInspectRef = useRef(onInspect);
   const particlesRef = useRef<Particle[]>([]);
   const oakRef = useRef<BurOakModel | null>(null);
+  const redrawStaticRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onInspectRef.current = onInspect;
@@ -1029,6 +1030,10 @@ export function InteractiveField({
         const s = seasonRef.current;
         const count = s === "winter" ? 40 : s === "summer" ? 18 : 24;
         particlesRef.current = createParticles(count, width, height, s);
+      }
+
+      if (reducedMotionQuery.matches) {
+        drawFrame(0, true);
       }
     };
 
@@ -1427,11 +1432,15 @@ export function InteractiveField({
       rafId = window.requestAnimationFrame(tick);
     };
 
+    redrawStaticRef.current = () => {
+      if (reducedMotionQuery.matches) {
+        drawFrame(0, true);
+      }
+    };
+
     resize();
 
-    if (reducedMotionQuery.matches) {
-      drawFrame(0, true);
-    } else {
+    if (!reducedMotionQuery.matches) {
       rafId = window.requestAnimationFrame(tick);
     }
 
@@ -1455,6 +1464,7 @@ export function InteractiveField({
     reducedMotionQuery.addEventListener("change", handleMotionChange);
 
     return () => {
+      redrawStaticRef.current = null;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", handlePointerMove);
@@ -1465,10 +1475,7 @@ export function InteractiveField({
   }, []);
 
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.matches) {
-      window.dispatchEvent(new Event("resize"));
-    }
+    redrawStaticRef.current?.();
   }, [theme, season]);
 
   return <canvas ref={canvasRef} className="field-canvas" aria-hidden="true" />;
