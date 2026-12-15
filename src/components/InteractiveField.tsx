@@ -967,7 +967,6 @@ export function InteractiveField({
   const onInspectRef = useRef(onInspect);
   const particlesRef = useRef<Particle[]>([]);
   const oakRef = useRef<BurOakModel | null>(null);
-  const redrawStaticRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     onInspectRef.current = onInspect;
@@ -993,10 +992,6 @@ export function InteractiveField({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
-    const reducedMotionQuery = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    );
 
     const pointer = {
       x: window.innerWidth * 0.5,
@@ -1030,10 +1025,6 @@ export function InteractiveField({
         const s = seasonRef.current;
         const count = s === "winter" ? 40 : s === "summer" ? 18 : 24;
         particlesRef.current = createParticles(count, width, height, s);
-      }
-
-      if (reducedMotionQuery.matches) {
-        drawFrame(0, true);
       }
     };
 
@@ -1432,26 +1423,8 @@ export function InteractiveField({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    redrawStaticRef.current = () => {
-      if (reducedMotionQuery.matches) {
-        drawFrame(0, true);
-      }
-    };
-
     resize();
-
-    if (!reducedMotionQuery.matches) {
-      rafId = window.requestAnimationFrame(tick);
-    }
-
-    const handleMotionChange = () => {
-      window.cancelAnimationFrame(rafId);
-      if (reducedMotionQuery.matches) {
-        drawFrame(0, true);
-      } else {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
+    rafId = window.requestAnimationFrame(tick);
 
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", handlePointerMove, {
@@ -1461,22 +1434,15 @@ export function InteractiveField({
       passive: true,
     });
     document.addEventListener("mouseleave", handlePointerLeave);
-    reducedMotionQuery.addEventListener("change", handleMotionChange);
 
     return () => {
-      redrawStaticRef.current = null;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("mouseleave", handlePointerLeave);
-      reducedMotionQuery.removeEventListener("change", handleMotionChange);
     };
   }, []);
-
-  useEffect(() => {
-    redrawStaticRef.current?.();
-  }, [theme, season]);
 
   return <canvas ref={canvasRef} className="field-canvas" aria-hidden="true" />;
 }

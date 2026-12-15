@@ -392,12 +392,10 @@ function App() {
     el.style.setProperty("--mx", `${x}px`);
     el.style.setProperty("--my", `${y}px`);
 
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const rx = (y / rect.height - 0.5) * -4.5;
-      const ry = (x / rect.width - 0.5) * 4.5;
-      el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
-      el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-    }
+    const rx = (y / rect.height - 0.5) * -4.5;
+    const ry = (x / rect.width - 0.5) * 4.5;
+    el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
   };
 
   const handleCardPointerLeave = () => {
