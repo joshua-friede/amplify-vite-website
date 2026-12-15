@@ -419,9 +419,7 @@ function App() {
           <div className="card-inner">
             <div className="card-bar">
               <div className="bar-left">
-                <span className="power-indicator" aria-hidden="true">
-                  <span className="pulse-dot" />
-                </span>
+                <span className="pulse-dot" aria-hidden="true" />
                 <span className="bar-divider" aria-hidden="true" />
                 <div
                   className="ambient-clock"
