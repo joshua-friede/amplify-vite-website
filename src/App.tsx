@@ -423,11 +423,11 @@ function App() {
                 title={`Josh's time (${tzLabel}) · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}`}
                 aria-label={`Josh's time: ${clockLabel} ${tzLabel}`}
               >
-                <span className="ambient-clock-label">Josh&apos;s time</span>
-                <span className="ambient-clock-value">
-                  <span className="pulse-dot" aria-hidden="true" />
-                  {clockLabel}
-                </span>
+                <span className="pulse-dot" aria-hidden="true" />
+                <div className="ambient-clock-text">
+                  <span className="ambient-clock-label">Josh&apos;s time</span>
+                  <span className="ambient-clock-value">{clockLabel}</span>
+                </div>
               </div>
               <div className="bar-controls">
                 <button
