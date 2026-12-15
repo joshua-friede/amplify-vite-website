@@ -17,10 +17,10 @@
   --text-secondary: #4a5565;
   --text-muted: #6b7688;
   --accent: #2c6cb0;
-  --led-core: #bfdbfe;
-  --led: #2563eb;
-  --led-edge: #1e40af;
-  --led-glow: rgba(37, 99, 235, 0.55);
+  --led-core: #ffffff;
+  --led: #cce4ff;
+  --led-edge: #6ca6e6;
+  --led-glow: rgba(116, 174, 238, 0.55);
   --success: #059669;
   --kbd-bg: rgba(15, 23, 42, 0.05);
 
@@ -32,10 +32,10 @@
 }
 
 :root[data-theme="dark"] {
-  --led-core: #dbeafe;
-  --led: #3b82f6;
-  --led-edge: #1d4ed8;
-  --led-glow: rgba(59, 130, 246, 0.9);
+  --led-core: #ffffff;
+  --led: #e4f1ff;
+  --led-edge: #93c2f7;
+  --led-glow: rgba(200, 228, 255, 0.78);
 }
 
 /* ---------- SPRING ---------- */
