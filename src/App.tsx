@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
-import { InteractiveField } from "./components/InteractiveField";
+import {
+  InteractiveField,
+  type SceneSubject,
+} from "./components/InteractiveField";
 import {
   formatCentralDateTime,
   formatHour,
   getCurrentSeason,
+  getLunarPhase,
+  getLunarPhaseName,
   getNextSeason,
   getSolarTheme,
   getSolarWindow,
@@ -286,8 +291,15 @@ function App() {
   );
   const [season, setSeason] = useState<Season>(getCurrentSeason);
   const [copied, setCopied] = useState(false);
+  const [inspected, setInspected] = useState<SceneSubject | null>(null);
+  const [lastSubject, setLastSubject] = useState<SceneSubject | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  const handleInspect = useCallback((subject: SceneSubject | null) => {
+    setInspected(subject);
+    if (subject !== null) setLastSubject(subject);
+  }, []);
 
   const theme = manualTheme ?? solarTheme;
 
@@ -397,6 +409,22 @@ function App() {
 
   const nextSeasonLabel = SEASON_LABELS[getNextSeason(season)];
   const { sunriseHour, sunsetHour, tzLabel } = getSolarWindow();
+  const currentYear = new Date().getFullYear();
+
+  const formatFieldNote = (subject: SceneSubject | null): string => {
+    if (subject === "oak") return "Bur oak · Quercus macrocarpa";
+    if (subject === "aronia") return "Red aronia · Aronia arbutifolia";
+    if (subject === "celestial") {
+      if (theme === "dark") {
+        const { phase } = getLunarPhase();
+        return getLunarPhaseName(phase);
+      }
+      return `Sun · ${formatHour(sunriseHour)} – ${formatHour(sunsetHour)}`;
+    }
+    return "";
+  };
+
+  const displayedNote = formatFieldNote(inspected ?? lastSubject);
   const themeTooltip =
     manualTheme === null
       ? `${theme === "dark" ? "Night" : "Day"} (Josh's time, ${tzLabel} · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
@@ -404,7 +432,11 @@ function App() {
 
   return (
     <div className="viewport">
-      <InteractiveField theme={theme} season={season} />
+      <InteractiveField
+        theme={theme}
+        season={season}
+        onInspect={handleInspect}
+      />
 
       <div className="stage">
         <main
@@ -513,6 +545,16 @@ function App() {
           {copied ? "Copied contact@joshfrie.de" : ""}
         </div>
       </div>
+
+      <footer className="site-footer">
+        <span className="footer-meta">joshfrie.de · © {currentYear}</span>
+        <span
+          className={`footer-note${inspected ? " is-visible" : ""}`}
+          aria-live="polite"
+        >
+          {displayedNote}
+        </span>
+      </footer>
     </div>
   );
 }

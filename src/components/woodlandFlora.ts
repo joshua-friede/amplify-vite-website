@@ -402,6 +402,7 @@ function addTaperedBranchPath(
   ey: number,
   wStart: number,
   wEnd: number,
+  capStart = true,
 ) {
   const steps = 6;
   const leftPts: [number, number][] = [];
@@ -431,7 +432,7 @@ function addTaperedBranchPath(
 
   // Clockwise joint caps smooth bends & branch forks inside the unified silhouette
   const rStart = wStart * 0.49;
-  if (rStart >= 1.2) {
+  if (capStart && rStart >= 1.2) {
     ctx.moveTo(x + rStart, y);
     ctx.arc(x, y, rStart, 0, Math.PI * 2, false);
   }
@@ -604,14 +605,14 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     }
   }
 
-  // Responsive grounding: stately left third on desktop; gracefully crowns top-left above card on mobile
+  // Responsive grounding: planted below the raised hill ridge so roots sink naturally into the slope
   const baseX = isMobile
     ? Math.max(48, w * 0.14)
     : Math.max(135, Math.min(w * 0.165, 290));
-  const baseY = h + 14;
+  const baseY = h - 28;
   const trunkTotalH = isMobile
-    ? Math.min(h * 0.84, 620)
-    : Math.min(h * 0.85, 760);
+    ? Math.min(h * 0.78, 580)
+    : Math.min(h * 0.8, 720);
   const baseW = isMobile
     ? Math.max(28, w * 0.075)
     : Math.max(42, Math.min(62, w * 0.044));
@@ -764,22 +765,22 @@ export function drawBurOak(
   ctx.globalAlpha = 0.84 * layer;
   ctx.beginPath();
 
-  // Buttressed root flare (clockwise winding to match tapered branches)
-  const rootTopSw = swayAt(tree.baseY - 48);
-  ctx.moveTo(tree.baseX + rootTopSw - tree.baseW * 0.52, tree.baseY - 48);
-  ctx.lineTo(tree.baseX + rootTopSw + tree.baseW * 0.52, tree.baseY - 48);
+  // Buttressed root flare extending cleanly into the clipped earth ridge
+  const rootTopSw = swayAt(tree.baseY - 56);
+  ctx.moveTo(tree.baseX + rootTopSw - tree.baseW * 0.52, tree.baseY - 56);
+  ctx.lineTo(tree.baseX + rootTopSw + tree.baseW * 0.52, tree.baseY - 56);
   ctx.quadraticCurveTo(
-    tree.baseX + tree.baseW * 0.65,
-    tree.baseY - 12,
-    tree.baseX + tree.baseW * 1.2,
+    tree.baseX + tree.baseW * 0.68,
+    tree.baseY - 18,
+    tree.baseX + tree.baseW * 1.22,
     tree.baseY + 4,
   );
-  ctx.lineTo(tree.baseX - tree.baseW * 1.18, tree.baseY + 4);
+  ctx.lineTo(tree.baseX - tree.baseW * 1.2, tree.baseY + 4);
   ctx.quadraticCurveTo(
-    tree.baseX - tree.baseW * 0.65,
-    tree.baseY - 12,
+    tree.baseX - tree.baseW * 0.68,
+    tree.baseY - 18,
     tree.baseX + rootTopSw - tree.baseW * 0.52,
-    tree.baseY - 48,
+    tree.baseY - 56,
   );
   ctx.closePath();
 
@@ -797,6 +798,7 @@ export function drawBurOak(
       seg.ey,
       seg.wStart,
       seg.wEnd,
+      !(seg.isTrunk && seg.y === tree.baseY),
     );
   }
   ctx.fill("nonzero");
@@ -1067,7 +1069,7 @@ export function drawRedAronia(
     : Math.sin(t * 1.2 + 1.8) * 3 + (pointerNormX - 0.5) * -10;
 
   const baseX = isMobile ? w * 0.9 : w * 0.89;
-  const baseY = h + 8;
+  const baseY = h - 50;
 
   const stems: { p: [number, number][]; w: number }[] = [
     {

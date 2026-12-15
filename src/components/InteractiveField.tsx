@@ -8,9 +8,12 @@ import {
   type BurOakModel,
 } from "./woodlandFlora";
 
+export type SceneSubject = "oak" | "aronia" | "celestial";
+
 interface InteractiveFieldProps {
   theme: Theme;
   season: Season;
+  onInspect?: (subject: SceneSubject | null) => void;
 }
 
 interface Ripple {
@@ -869,6 +872,52 @@ function drawSkyCelestials(
   ctx.restore();
 }
 
+function getFrontGroundY(
+  x: number,
+  width: number,
+  height: number,
+  parallax: number,
+  sway: number,
+): number {
+  const sx = x + parallax + sway;
+  // Gentle natural knoll swelling on the right under the Red Aronia for extra footer breathing room
+  const moundCenter = width * 0.9;
+  const moundSpan = Math.max(150, width * 0.22);
+  const dx = (x - moundCenter) / moundSpan;
+  const aroniaMound = Math.exp(-dx * dx * 1.8) * 20;
+
+  return (
+    height -
+    48 -
+    aroniaMound -
+    Math.sin(sx * 0.007 + 2.1) * 8 -
+    Math.cos(sx * 0.023) * 3.5 -
+    Math.sin(sx * 0.052) * 1.5
+  );
+}
+
+/** Clips flora cleanly along the undulating foreground earth ridge so roots & stems sink into the hill */
+function clipAboveGroundRidge(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  now: number,
+  staticOnly: boolean,
+  pointerX: number,
+  insetY = 2,
+) {
+  const parallax = staticOnly ? 0 : (pointerX / (width || 1) - 0.5) * 14;
+  const sway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(width, 0);
+  for (let x = width + 24; x >= -24; x -= 24) {
+    ctx.lineTo(x, getFrontGroundY(x, width, height, parallax, sway) + insetY);
+  }
+  ctx.closePath();
+  ctx.clip();
+}
+
 function drawWoodlandHorizon(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -887,7 +936,7 @@ function drawWoodlandHorizon(
   for (let x = 0; x <= width + 40; x += 40) {
     const h =
       height -
-      44 -
+      82 -
       Math.sin((x + parallax * 0.5) * 0.0045 + 0.6) * 18 -
       Math.sin((x + parallax * 0.5) * 0.014) * 6;
     ctx.lineTo(x, h);
@@ -900,26 +949,28 @@ function drawWoodlandHorizon(
   ctx.beginPath();
   ctx.moveTo(0, height);
   for (let x = 0; x <= width + 24; x += 24) {
-    const sx = x + parallax + sway;
-    const h =
-      height -
-      20 -
-      Math.sin(sx * 0.007 + 2.1) * 10 -
-      Math.cos(sx * 0.023) * 4.5 -
-      Math.sin(sx * 0.052) * 2;
-    ctx.lineTo(x, h);
+    ctx.lineTo(x, getFrontGroundY(x, width, height, parallax, sway));
   }
   ctx.lineTo(width, height);
   ctx.closePath();
   ctx.fill();
 }
 
-export function InteractiveField({ theme, season }: InteractiveFieldProps) {
+export function InteractiveField({
+  theme,
+  season,
+  onInspect,
+}: InteractiveFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<Theme>(theme);
   const seasonRef = useRef<Season>(season);
+  const onInspectRef = useRef(onInspect);
   const particlesRef = useRef<Particle[]>([]);
   const oakRef = useRef<BurOakModel | null>(null);
+
+  useEffect(() => {
+    onInspectRef.current = onInspect;
+  }, [onInspect]);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -981,6 +1032,64 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
       }
     };
 
+    let lastInspected: SceneSubject | null = null;
+
+    const hitTestScene = (
+      x: number,
+      y: number,
+      target: HTMLElement | null,
+    ): SceneSubject | null => {
+      if (target?.closest(".card, .site-footer")) return null;
+
+      // 1. Upper-right Moon / Sun
+      const s = seasonRef.current;
+      const cx = width * (width < 640 ? 0.82 : 0.84);
+      const cy =
+        height * (s === "summer" ? 0.14 : s === "winter" ? 0.22 : 0.17);
+      const celestialHitR = width < 640 ? 34 : 42;
+      if (Math.hypot(x - cx, y - cy) <= celestialHitR) return "celestial";
+
+      // 2. Lower-right foreground Red Aronia
+      const isMobile = width < 720;
+      const aroniaScale = isMobile
+        ? Math.max(0.85, width / 460)
+        : Math.min(1.45, Math.max(1.05, width / 980));
+      const aroniaBaseX = width * (isMobile ? 0.9 : 0.89);
+      const aroniaBaseY = height - 52;
+      if (
+        x >= aroniaBaseX - 165 * aroniaScale &&
+        x <= aroniaBaseX + 28 * aroniaScale &&
+        y >= aroniaBaseY - 172 * aroniaScale &&
+        y <= aroniaBaseY
+      ) {
+        return "aronia";
+      }
+
+      // 3. Left ancient Bur Oak (distance against actual trunk, limb & crown segments)
+      const oak = oakRef.current;
+      if (oak) {
+        for (const seg of oak.segments) {
+          const pad = Math.max(26, seg.wStart * 0.85 + 18);
+          if (
+            Math.hypot(x - seg.x, y - seg.y) <= pad ||
+            Math.hypot(x - seg.mx, y - seg.my) <= pad ||
+            Math.hypot(x - seg.ex, y - seg.ey) <= pad
+          ) {
+            return "oak";
+          }
+        }
+      }
+
+      return null;
+    };
+
+    const reportInspection = (next: SceneSubject | null) => {
+      if (next !== lastInspected) {
+        lastInspected = next;
+        onInspectRef.current?.(next);
+      }
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
       if (!pointer.active) {
         pointer.x = e.clientX;
@@ -991,15 +1100,23 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
       pointer.tx = e.clientX;
       pointer.ty = e.clientY;
       pointer.active = true;
+
+      if (e.pointerType !== "touch") {
+        reportInspection(
+          hitTestScene(e.clientX, e.clientY, e.target as HTMLElement | null),
+        );
+      }
     };
 
     const handlePointerLeave = () => {
       pointer.active = false;
+      reportInspection(null);
     };
 
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest("a, button")) return;
+      reportInspection(hitTestScene(e.clientX, e.clientY, target));
       ripples.push({ x: e.clientX, y: e.clientY, born: performance.now() });
       if (ripples.length > 5) ripples.shift();
 
@@ -1090,8 +1207,10 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         palette,
       );
 
-      // 3. Ancient Bur Oak (midground left)
+      // 3. Ancient Bur Oak (clipped along the foreground earth ridge so roots plant seamlessly)
       if (oakRef.current) {
+        ctx.save();
+        clipAboveGroundRidge(ctx, width, height, now, staticOnly, pointer.x, 3);
         drawBurOak(
           ctx,
           oakRef.current,
@@ -1101,6 +1220,7 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
           staticOnly,
           pointerNormX,
         );
+        ctx.restore();
       }
 
       // 4. Midground plane: medium-spaced organic curves weaving gently across the Bur Oak
@@ -1129,7 +1249,9 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         "near",
       );
 
-      // 6. Red Aronia shrub (true foreground lower-right)
+      // 6. Red Aronia shrub (clipped cleanly along the foreground earth ridge above the footer)
+      ctx.save();
+      clipAboveGroundRidge(ctx, width, height, now, staticOnly, pointer.x, 2);
       drawRedAronia(
         ctx,
         width,
@@ -1140,6 +1262,7 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         staticOnly,
         pointerNormX,
       );
+      ctx.restore();
 
       // 4. Drifting seasonal particles (snowflakes / petals / oak leaves / fireflies)
       const particles = particlesRef.current;
@@ -1165,9 +1288,9 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
                 (isGlowing ? -0.005 : 0.001) +
                 Math.sin(now * fy + p.phase * 5.7) * 0.008 +
                 (Math.random() - 0.5) * 0.01;
-              // Gently keep fireflies in the lower ~55% (meadow & lower oak canopy, not high sky)
-              const minFireflyY = height * 0.46;
-              const maxFireflyY = height * 0.96;
+              // Gently keep fireflies in the lower ~50% above the raised woodland ground
+              const minFireflyY = height * 0.44;
+              const maxFireflyY = height - 52;
               if (p.y < minFireflyY) p.vy += 0.02;
               if (p.y > maxFireflyY) p.vy -= 0.02;
               p.vx *= 0.965;
