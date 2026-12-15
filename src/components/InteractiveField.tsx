@@ -35,6 +35,27 @@ interface Particle {
   depth: number;
   colorIdx: number;
   variant: number;
+  /** 0 = normal falling; >0 = softly melting onto a branch (0..1 progress) */
+  meltProgress: number;
+  /** Whether this flake lies in the tree's depth plane and can land on branches */
+  canCatchBranch: boolean;
+  /** Smooth 0..1 opacity ramp when a leaf detaches from inside the Bur Oak canopy */
+  spawnFade: number;
+}
+
+interface SettledItem {
+  xFrac: number;
+  yOffset: number;
+  size: number;
+  angle: number;
+  flutter: number;
+  colorIdx: number;
+  variant: number;
+  flipX: 1 | -1;
+  depth: number;
+  born: number;
+  /** Timestamp when an oldest settled item starts gently fading into the ground over 2.5s */
+  retireAt?: number;
 }
 
 interface SeasonPalette {
@@ -139,11 +160,49 @@ const PALETTES: Record<Season, Record<Theme, SeasonPalette>> = {
   },
 };
 
+function getAutumnLeafFlutter(now: number, p: Particle): number {
+  return 0.52 + 0.48 * Math.abs(Math.cos(now * 0.0013 + p.phase));
+}
+
+function respawnAutumnLeaf(
+  p: Particle,
+  oak: BurOakModel | null,
+  height: number,
+  pad: number,
+) {
+  if (oak && oak.leafAnchors.length > 0 && Math.random() < 0.8) {
+    const anchor =
+      oak.leafAnchors[Math.floor(Math.random() * oak.leafAnchors.length)];
+    p.x = anchor.x + (Math.random() - 0.5) * 14;
+    p.y = anchor.y + (Math.random() - 0.5) * 10;
+    p.vx = (Math.random() - 0.44) * 0.26 * p.depth;
+    p.vy = (0.26 + Math.random() * 0.24) * p.depth;
+    p.angle = anchor.angle;
+    p.spawnFade = 0;
+  } else {
+    // Wind-blown oak leaf sweeping in from neighboring woodland off the left edge
+    p.x = -pad;
+    p.y = height * (0.22 + Math.random() * 0.46);
+    p.vx = (0.36 + Math.random() * 0.3) * p.depth;
+    p.vy = (0.24 + Math.random() * 0.28) * p.depth;
+    p.spawnFade = 1;
+  }
+}
+
+function respawnSpringPetal(p: Particle, height: number, pad: number) {
+  p.x = -pad;
+  p.y = height * (0.26 + Math.random() * 0.48);
+  p.vx = (0.36 + Math.random() * 0.35) * p.depth;
+  p.vy = (0.14 + Math.random() * 0.22) * p.depth;
+  p.spawnFade = 1;
+}
+
 function createParticles(
   count: number,
   width: number,
   height: number,
   season: Season,
+  oak?: BurOakModel | null,
 ): Particle[] {
   const list: Particle[] = [];
   for (let i = 0; i < count; i++) {
@@ -160,24 +219,47 @@ function createParticles(
       depth,
       colorIdx: Math.floor(Math.random() * 4),
       variant: i % 3,
+      meltProgress: 0,
+      canCatchBranch: i % 5 < 2, // ~40% of flakes sit in the tree's plane; the rest pass in front/behind
+      spawnFade: 1,
     };
 
     if (season === "winter") {
       p.vx = (Math.random() - 0.35) * 0.35 * depth;
       p.vy = (0.32 + Math.random() * 0.55) * depth;
-      p.size =
-        p.variant === 0
-          ? (4.5 + Math.random() * 4.5) * depth
-          : (2.2 + Math.random() * 2.2) * depth;
+      p.size = (3.8 + Math.random() * 4.8) * depth;
       p.spin = (Math.random() - 0.5) * 0.012;
     } else if (season === "autumn") {
-      p.vx = (0.22 + Math.random() * 0.4) * depth;
-      p.vy = (0.4 + Math.random() * 0.55) * depth;
+      p.vx = (0.38 + Math.random() * 0.38) * depth;
+      p.vy = (0.36 + Math.random() * 0.45) * depth;
       p.size = (8.5 + Math.random() * 6) * depth;
+      // Scatter initial autumn leaves inside & downwind of the Bur Oak canopy (never high in empty sky)
+      const origin =
+        oak && oak.leafAnchors.length > 0
+          ? oak.leafAnchors[Math.floor(Math.random() * oak.leafAnchors.length)]
+          : {
+              x: width * (0.04 + Math.random() * 0.3),
+              y: height * (0.3 + Math.random() * 0.34),
+            };
+      const maxDrop = Math.max(60, height - 76 - origin.y);
+      const drop = Math.random() * maxDrop;
+      const isCalmDrop = i % 3 === 0;
+      const windArc =
+        !isCalmDrop && Math.random() < 0.35
+          ? -(height * (0.08 + Math.random() * 0.14))
+          : 0;
+      const horizShift = isCalmDrop
+        ? (Math.random() - 0.52) * drop * 0.45
+        : drop * (0.45 + Math.random() * 0.85) +
+          (windArc < 0 ? width * (0.14 + Math.random() * 0.32) : 0);
+      p.x = Math.max(12, Math.min(width - 24, origin.x + horizShift));
+      p.y = Math.max(height * 0.12, origin.y + drop + windArc);
     } else if (season === "spring") {
-      p.vx = (0.32 + Math.random() * 0.45) * depth;
-      p.vy = (0.2 + Math.random() * 0.38) * depth;
+      p.vx = (0.36 + Math.random() * 0.4) * depth;
+      p.vy = (0.16 + Math.random() * 0.26) * depth;
       p.size = (4.8 + Math.random() * 4.2) * depth;
+      // Keep spring blossom petals drifting naturally at tree-to-meadow height (never high above the oak)
+      p.y = height * (0.28 + Math.random() * 0.6);
     } else {
       p.vx = (Math.random() - 0.5) * 0.4;
       p.vy = (Math.random() - 0.5) * 0.4;
@@ -196,14 +278,13 @@ function drawCrystalSnowflake(
   size: number,
   color: string,
   alpha: number,
-  detailed: boolean,
+  variant: number,
 ) {
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = color;
   ctx.lineCap = "round";
-  ctx.lineWidth = detailed
-    ? Math.max(1.05, size * 0.135)
-    : Math.max(0.95, size * 0.19);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(0.95, size * 0.125);
 
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -213,11 +294,36 @@ function drawCrystalSnowflake(
     ctx.moveTo(0, 0);
     ctx.lineTo(cos * size, sin * size);
 
-    if (detailed) {
-      const mid = size * 0.58;
-      const twig = size * 0.32;
-      const mx = cos * mid;
-      const my = sin * mid;
+    if (variant === 0) {
+      // Classic stellar dendrite with dual chevron branches
+      for (const [frac, twigFrac] of [
+        [0.44, 0.28],
+        [0.72, 0.22],
+      ] as const) {
+        const mx = cos * size * frac;
+        const my = sin * size * frac;
+        const twig = size * twigFrac;
+        ctx.moveTo(mx, my);
+        ctx.lineTo(
+          mx + Math.cos(a + 0.58) * twig,
+          my + Math.sin(a + 0.58) * twig,
+        );
+        ctx.moveTo(mx, my);
+        ctx.lineTo(
+          mx + Math.cos(a - 0.58) * twig,
+          my + Math.sin(a - 0.58) * twig,
+        );
+      }
+    } else if (variant === 1) {
+      // Hexagonal plate star: inner hexagon connecting the 6 rays + outer short barbs
+      const nextA = ((i + 1) * Math.PI) / 3;
+      const hexR = size * 0.42;
+      ctx.moveTo(cos * hexR, sin * hexR);
+      ctx.lineTo(Math.cos(nextA) * hexR, Math.sin(nextA) * hexR);
+
+      const mx = cos * size * 0.72;
+      const my = sin * size * 0.72;
+      const twig = size * 0.2;
       ctx.moveTo(mx, my);
       ctx.lineTo(
         mx + Math.cos(a + 0.55) * twig,
@@ -227,6 +333,21 @@ function drawCrystalSnowflake(
       ctx.lineTo(
         mx + Math.cos(a - 0.55) * twig,
         my + Math.sin(a - 0.55) * twig,
+      );
+    } else {
+      // Forked-tip broad-branch crystal
+      const mx = cos * size * 0.56;
+      const my = sin * size * 0.56;
+      const twig = size * 0.34;
+      ctx.moveTo(mx, my);
+      ctx.lineTo(
+        mx + Math.cos(a + 0.46) * twig,
+        my + Math.sin(a + 0.46) * twig,
+      );
+      ctx.moveTo(mx, my);
+      ctx.lineTo(
+        mx + Math.cos(a - 0.46) * twig,
+        my + Math.sin(a - 0.46) * twig,
       );
     }
   }
@@ -922,7 +1043,7 @@ function getFrontGroundY(
   );
 }
 
-/** Clips flora cleanly along the undulating foreground earth ridge so roots & stems sink into the hill */
+/** Clips flora cleanly along the undulating foreground earth / snow ridge so roots & stems plant seamlessly without X-ray overlap */
 function clipAboveGroundRidge(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -930,7 +1051,8 @@ function clipAboveGroundRidge(
   now: number,
   staticOnly: boolean,
   pointerX: number,
-  insetY = 2,
+  snowAccum = 0,
+  insetY = 0,
 ) {
   const parallax = staticOnly ? 0 : (pointerX / (width || 1) - 0.5) * 14;
   const sway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
@@ -938,10 +1060,31 @@ function clipAboveGroundRidge(
   ctx.moveTo(0, 0);
   ctx.lineTo(width, 0);
   for (let x = width + 24; x >= -24; x -= 24) {
-    ctx.lineTo(x, getFrontGroundY(x, width, height, parallax, sway) + insetY);
+    ctx.lineTo(
+      x,
+      getSnowSurfaceY(x, width, height, parallax, sway, snowAccum) + insetY,
+    );
   }
   ctx.closePath();
   ctx.clip();
+}
+
+function getSnowSurfaceY(
+  x: number,
+  width: number,
+  height: number,
+  parallax: number,
+  sway: number,
+  snowAccum: number,
+): number {
+  const groundY = getFrontGroundY(x, width, height, parallax, sway);
+  if (snowAccum <= 0.002) return groundY;
+  const s = snowAccum * (2 - snowAccum);
+  const driftWave =
+    0.74 +
+    0.26 * Math.sin((x + parallax) * 0.0085 + 1.1) +
+    0.12 * Math.cos((x + parallax) * 0.019);
+  return groundY - 13 * s * driftWave;
 }
 
 function drawWoodlandHorizon(
@@ -952,6 +1095,9 @@ function drawWoodlandHorizon(
   staticOnly: boolean,
   pointerX: number,
   palette: SeasonPalette,
+  season: Season,
+  theme: Theme,
+  snowAccum: number,
 ) {
   const parallax = staticOnly ? 0 : (pointerX / (width || 1) - 0.5) * 14;
   const sway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
@@ -980,6 +1126,174 @@ function drawWoodlandHorizon(
   ctx.lineTo(width, height);
   ctx.closePath();
   ctx.fill();
+
+  // Smoothly emerging winter snow blanket along the foreground hill crest (starts at exact 0 opacity — zero pop-in)
+  if (season === "winter" && snowAccum > 0.002) {
+    const isDark = theme === "dark";
+    const s = snowAccum * (2 - snowAccum);
+    const maxLift = 13 * s;
+    const underDrop = 14 + 10 * s;
+    const topPts: [number, number][] = [];
+    for (let x = -24; x <= width + 24; x += 24) {
+      topPts.push([
+        x,
+        getSnowSurfaceY(x, width, height, parallax, sway, snowAccum),
+      ]);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    topPts.forEach(([x, y], idx) => {
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    for (let x = width + 24; x >= -24; x -= 24) {
+      const groundY = getFrontGroundY(x, width, height, parallax, sway);
+      ctx.lineTo(x, groundY + underDrop);
+    }
+    ctx.closePath();
+
+    const gradTop = height - 74 - maxLift;
+    const gradBot = height - 18;
+    const grad = ctx.createLinearGradient(0, gradTop, 0, gradBot);
+    if (isDark) {
+      grad.addColorStop(0, `rgba(226, 240, 255, ${(0.56 * s).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(176, 206, 236, ${(0.34 * s).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(130, 166, 204, 0)");
+    } else {
+      grad.addColorStop(0, `rgba(255, 255, 255, ${(0.92 * s).toFixed(3)})`);
+      grad.addColorStop(0.6, `rgba(248, 252, 255, ${(0.64 * s).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(228, 239, 250, 0)");
+    }
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Soft luminous crest highlight fading smoothly from exact 0
+    ctx.beginPath();
+    topPts.forEach(([x, y], idx) => {
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = isDark
+      ? `rgba(240, 248, 255, ${(0.62 * s).toFixed(3)})`
+      : `rgba(255, 255, 255, ${(0.92 * s).toFixed(3)})`;
+    ctx.lineWidth = 1.2 + s * 1.1;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    if (!isDark) {
+      ctx.beginPath();
+      topPts.forEach(([x, y], idx) => {
+        const sy = y + 3 + s * 2.5;
+        if (idx === 0) ctx.moveTo(x, sy);
+        else ctx.lineTo(x, sy);
+      });
+      ctx.strokeStyle = `rgba(110, 146, 186, ${(0.2 * s).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+const AUTUMN_LITTER_LIGHT = ["#9a6338", "#ab7d44", "#8a4d32", "#a26d3a"];
+const AUTUMN_LITTER_DARK = ["#946338", "#885032", "#9e773e", "#7d4630"];
+
+function lerpHexColor(hexA: string, hexB: string, t: number): string {
+  const a = parseInt(hexA.slice(1), 16);
+  const b = parseInt(hexB.slice(1), 16);
+  const ar = (a >> 16) & 255;
+  const ag = (a >> 8) & 255;
+  const ab = a & 255;
+  const br = (b >> 16) & 255;
+  const bg = (b >> 8) & 255;
+  const bb = b & 255;
+  const r = Math.round(ar + (br - ar) * t);
+  const g = Math.round(ag + (bg - ag) * t);
+  const bl = Math.round(ab + (bb - ab) * t);
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
+function drawSettledGroundFlora(
+  ctx: CanvasRenderingContext2D,
+  settled: SettledItem[],
+  width: number,
+  height: number,
+  now: number,
+  staticOnly: boolean,
+  pointerX: number,
+  palette: SeasonPalette,
+  season: Season,
+  isDark: boolean,
+) {
+  if (settled.length === 0 || (season !== "autumn" && season !== "spring")) {
+    return;
+  }
+  const parallax = staticOnly ? 0 : (pointerX / (width || 1) - 0.5) * 14;
+  const sway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
+  const litterPalette = isDark ? AUTUMN_LITTER_DARK : AUTUMN_LITTER_LIGHT;
+
+  for (let i = settled.length - 1; i >= 0; i--) {
+    const item = settled[i];
+    let retireFade = 1;
+    if (item.retireAt !== undefined) {
+      retireFade = Math.max(0, 1 - (now - item.retireAt) / 2500);
+      if (retireFade <= 0.01) {
+        settled.splice(i, 1);
+        continue;
+      }
+    }
+
+    const x = item.xFrac * width;
+    const groundY = getFrontGroundY(x, width, height, parallax, sway);
+    const y = groundY + item.yOffset;
+    const idx = item.colorIdx % palette.particles.length;
+    const baseColor = palette.particles[idx];
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(item.angle);
+    ctx.scale(item.flutter * item.flipX, 1);
+
+    if (season === "autumn") {
+      // Keep fresh autumn color for ~4s after landing, then slowly weather over ~22s
+      // while retaining a subtle undertone of original warm russet/gold (max 78% blend)
+      const ageMs = now - item.born;
+      const weatherT = Math.min(1, Math.max(0, (ageMs - 4000) / 22000));
+      const weatherEase = weatherT * weatherT * (3 - 2 * weatherT);
+      const litterColor = litterPalette[idx % litterPalette.length];
+      const color =
+        weatherEase > 0.005
+          ? lerpHexColor(baseColor, litterColor, weatherEase * 0.78)
+          : baseColor;
+      const startAlpha = isDark ? 0.62 : 0.68;
+      const endAlpha = isDark ? 0.48 : 0.56;
+      const alpha =
+        (startAlpha + (endAlpha - startAlpha) * weatherEase) *
+        item.depth *
+        retireFade;
+      drawOakLeafShape(
+        ctx,
+        item.size,
+        color,
+        alpha,
+        isDark,
+        true,
+        item.variant,
+      );
+    } else {
+      const fadeT = Math.min(1, Math.max(0, (now - item.born) / 2400));
+      const startAlpha = isDark ? 0.56 : 0.72;
+      const endAlpha = isDark ? 0.42 : 0.54;
+      const alpha =
+        (startAlpha + (endAlpha - startAlpha) * fadeT) *
+        item.depth *
+        retireFade;
+      drawPetal(ctx, item.size, baseColor, alpha);
+    }
+    ctx.restore();
+  }
 }
 
 export function InteractiveField({
@@ -994,6 +1308,13 @@ export function InteractiveField({
   const calmMotionRef = useRef<boolean>(calmMotion);
   const onInspectRef = useRef(onInspect);
   const particlesRef = useRef<Particle[]>([]);
+  const settledRef = useRef<SettledItem[]>([]);
+  const snowAccumRef = useRef<number>(0);
+  const snowTargetRef = useRef<number>(0);
+  const branchSnowRef = useRef<number[]>([]);
+  const branchSnowTargetRef = useRef<number[]>([]);
+  const aroniaSnowRef = useRef<number>(0);
+  const aroniaSnowTargetRef = useRef<number>(0);
   const oakRef = useRef<BurOakModel | null>(null);
 
   useEffect(() => {
@@ -1010,12 +1331,20 @@ export function InteractiveField({
 
   useEffect(() => {
     seasonRef.current = season;
+    settledRef.current = [];
+    snowAccumRef.current = 0;
+    snowTargetRef.current = 0;
+    branchSnowRef.current = [];
+    branchSnowTargetRef.current = [];
+    aroniaSnowRef.current = 0;
+    aroniaSnowTargetRef.current = 0;
     const count = season === "winter" ? 40 : 24;
     particlesRef.current = createParticles(
       count,
       window.innerWidth,
       window.innerHeight,
       season,
+      oakRef.current,
     );
   }, [season]);
 
@@ -1040,6 +1369,7 @@ export function InteractiveField({
     let height = 0;
     let dpr = 1;
     let rafId = 0;
+    let lastFrameTime = 0;
 
     const resize = () => {
       width = window.innerWidth;
@@ -1056,7 +1386,13 @@ export function InteractiveField({
       if (particlesRef.current.length === 0) {
         const s = seasonRef.current;
         const count = s === "winter" ? 40 : 24;
-        particlesRef.current = createParticles(count, width, height, s);
+        particlesRef.current = createParticles(
+          count,
+          width,
+          height,
+          s,
+          oakRef.current,
+        );
       }
     };
 
@@ -1152,13 +1488,31 @@ export function InteractiveField({
       if (ripples.length > 5) ripples.shift();
 
       for (const p of particlesRef.current) {
+        if (p.meltProgress > 0) continue;
         const dx = p.x - e.clientX;
         const dy = p.y - e.clientY;
         const dist = Math.hypot(dx, dy);
         if (dist < 220 && dist > 1) {
-          const force = (1 - dist / 220) * 3.6;
+          const force = (1 - dist / 220) * 2.2 * (0.4 + p.depth * 0.6);
           p.vx += (dx / dist) * force;
           p.vy += (dy / dist) * force;
+        }
+      }
+
+      // Clicking near settled leaves or petals gently retires nearby ones instead of snapping them away
+      const settled = settledRef.current;
+      if (settled.length > 0) {
+        const nowTs = performance.now();
+        const parallax = (pointer.x / (width || 1) - 0.5) * 14;
+        const sway = Math.sin(nowTs * 0.00045) * 3;
+        for (const item of settled) {
+          if (item.retireAt !== undefined) continue;
+          const sx = item.xFrac * width;
+          const sy =
+            getFrontGroundY(sx, width, height, parallax, sway) + item.yOffset;
+          if (Math.hypot(sx - e.clientX, sy - e.clientY) < 110) {
+            item.retireAt = nowTs - 1600;
+          }
         }
       }
     };
@@ -1169,15 +1523,43 @@ export function InteractiveField({
       const activeSeason = seasonRef.current;
       const palette = PALETTES[activeSeason][activeTheme];
 
+      const dt =
+        staticOnly || lastFrameTime === 0
+          ? 1
+          : Math.min(2.5, Math.max(0.1, (now - lastFrameTime) / 16.667));
+      if (!staticOnly) {
+        lastFrameTime = now;
+      }
+
       ctx.clearRect(0, 0, width, height);
 
       const calm = calmMotionRef.current;
 
+      // Smoothly ease displayed snow toward real landing-driven targets (zero snapping or flashing)
+      if (activeSeason === "winter" && !staticOnly) {
+        const snowEase = 1 - Math.pow(1 - 0.012, dt);
+        snowAccumRef.current +=
+          (snowTargetRef.current - snowAccumRef.current) * snowEase;
+        aroniaSnowRef.current +=
+          (aroniaSnowTargetRef.current - aroniaSnowRef.current) * snowEase;
+
+        const bCur = branchSnowRef.current;
+        const bTgt = branchSnowTargetRef.current;
+        for (let i = 0; i < bTgt.length; i++) {
+          if (bTgt[i] !== undefined) {
+            const cur = bCur[i] ?? 0;
+            bCur[i] = cur + (bTgt[i] - cur) * snowEase;
+          }
+        }
+      }
+
       if (pointer.active && !staticOnly && !calm) {
-        pointer.x += (pointer.tx - pointer.x) * 0.12;
-        pointer.y += (pointer.ty - pointer.y) * 0.12;
-        pointer.vx *= 0.88;
-        pointer.vy *= 0.88;
+        const ptrEase = 1 - Math.pow(1 - 0.12, dt);
+        const ptrDamp = Math.pow(0.88, dt);
+        pointer.x += (pointer.tx - pointer.x) * ptrEase;
+        pointer.y += (pointer.ty - pointer.y) * ptrEase;
+        pointer.vx *= ptrDamp;
+        pointer.vy *= ptrDamp;
       }
 
       for (let i = ripples.length - 1; i >= 0; i--) {
@@ -1233,7 +1615,7 @@ export function InteractiveField({
         "far",
       );
 
-      // 2. Subtle layered woodland horizon silhouette
+      // 2. Subtle layered woodland horizon silhouette (+ gradual capped winter snow drift)
       drawWoodlandHorizon(
         ctx,
         width,
@@ -1242,9 +1624,13 @@ export function InteractiveField({
         staticOnly,
         horizonPointerX,
         palette,
+        activeSeason,
+        activeTheme,
+        snowAccumRef.current,
       );
 
-      // 3. Ancient Bur Oak (clipped along the foreground earth ridge so roots plant seamlessly)
+      // 3. Ancient Bur Oak (clipped along the foreground earth / snow ridge so roots plant seamlessly)
+      const activeSnow = activeSeason === "winter" ? snowAccumRef.current : 0;
       if (oakRef.current) {
         ctx.save();
         clipAboveGroundRidge(
@@ -1254,7 +1640,8 @@ export function InteractiveField({
           now,
           staticOnly,
           horizonPointerX,
-          3,
+          activeSnow,
+          0,
         );
         drawBurOak(
           ctx,
@@ -1264,6 +1651,7 @@ export function InteractiveField({
           now,
           staticOnly,
           pointerNormX,
+          branchSnowRef.current,
         );
         ctx.restore();
       }
@@ -1294,7 +1682,7 @@ export function InteractiveField({
         "near",
       );
 
-      // 6. Red Aronia shrub (clipped cleanly along the foreground earth ridge above the footer)
+      // 6. Red Aronia shrub (clipped cleanly along the foreground earth / snow ridge above the footer)
       ctx.save();
       clipAboveGroundRidge(
         ctx,
@@ -1303,7 +1691,8 @@ export function InteractiveField({
         now,
         staticOnly,
         horizonPointerX,
-        2,
+        activeSnow,
+        0,
       );
       drawRedAronia(
         ctx,
@@ -1314,12 +1703,17 @@ export function InteractiveField({
         now,
         staticOnly,
         pointerNormX,
+        aroniaSnowRef.current,
       );
       ctx.restore();
 
       // 4. Drifting seasonal particles (snowflakes / petals / oak leaves / fireflies)
       const particles = particlesRef.current;
       const pad = 32;
+
+      const lerp25 = 1 - Math.pow(1 - 0.025, dt);
+      const lerp30 = 1 - Math.pow(1 - 0.03, dt);
+      const fireflyDamp = Math.pow(0.965, dt);
 
       for (const p of particles) {
         if (!staticOnly) {
@@ -1335,55 +1729,111 @@ export function InteractiveField({
               const fx = 0.00028 + (p.phase % 0.00034);
               const fy = 0.00031 + ((p.depth * 0.00041) % 0.00032);
               p.vx +=
-                Math.cos(now * fx + p.phase * 3.1) * 0.009 +
-                (Math.random() - 0.5) * 0.012;
+                (Math.cos(now * fx + p.phase * 3.1) * 0.009 +
+                  (Math.random() - 0.5) * 0.012) *
+                dt;
               p.vy +=
-                (isGlowing ? -0.011 : 0.002) +
-                Math.sin(now * fy + p.phase * 5.7) * 0.008 +
-                (Math.random() - 0.5) * 0.01;
+                ((isGlowing ? -0.011 : 0.002) +
+                  Math.sin(now * fy + p.phase * 5.7) * 0.008 +
+                  (Math.random() - 0.5) * 0.01) *
+                dt;
               // Gently keep fireflies in the lower ~50% above the raised woodland ground
               const minFireflyY = height * 0.44;
               const maxFireflyY = height - 52;
-              if (p.y < minFireflyY) p.vy += 0.02;
-              if (p.y > maxFireflyY) p.vy -= 0.02;
-              p.vx *= 0.965;
-              p.vy *= 0.965;
+              if (p.y < minFireflyY) p.vy += 0.02 * dt;
+              if (p.y > maxFireflyY) p.vy -= 0.02 * dt;
+              p.vx *= fireflyDamp;
+              p.vy *= fireflyDamp;
             } else {
               // Daytime milkweed / cottonwood seed fluff riding warm summer thermals
               const targetVx = (0.38 + sway * 0.35) * p.depth;
               const targetVy =
                 (Math.cos(now * 0.00085 + p.phase) * 0.24 - 0.04) * p.depth;
-              p.vx += (targetVx - p.vx) * 0.025;
-              p.vy += (targetVy - p.vy) * 0.025;
+              p.vx += (targetVx - p.vx) * lerp25;
+              p.vy += (targetVy - p.vy) * lerp25;
               p.angle = sway * 0.28;
             }
           } else if (activeSeason === "winter") {
-            const targetVx = sway * 0.4 * p.depth;
-            const targetVy = 0.52 * p.depth;
-            p.vx += (targetVx - p.vx) * 0.025;
-            p.vy += (targetVy - p.vy) * 0.025;
-            p.angle += p.spin;
+            // Independent per-flake sway frequencies & gentle varied descent speeds
+            const snowFreq =
+              0.00055 + p.variant * 0.00018 + (p.phase % 0.00032);
+            const snowSway =
+              Math.sin(now * snowFreq + p.phase * 1.7) * 0.32 +
+              Math.cos(now * snowFreq * 0.63 + p.phase * 2.9) * 0.14;
+            const targetVx = snowSway * p.depth;
+            const targetVy = (0.32 + ((p.phase * 0.37) % 0.2)) * p.depth;
+            p.vx += (targetVx - p.vx) * lerp25;
+            p.vy += (targetVy - p.vy) * lerp25;
+            p.angle += p.spin * dt;
           } else if (activeSeason === "autumn") {
-            const targetVx = (0.32 + sway * 0.45) * p.depth;
-            const targetVy = 0.62 * p.depth;
-            p.vx += (targetVx - p.vx) * 0.03;
-            p.vy += (targetVy - p.vy) * 0.03;
-            p.angle += p.spin + sway * 0.01;
+            if (p.spawnFade < 1) {
+              p.spawnFade = Math.min(1, p.spawnFade + (dt * 16.667) / 650);
+            }
+            if (p.meltProgress === 0) {
+              // One cohesive, calm autumn wind field shared by all leaves (subtle spatial roll across x)
+              const breezeWave = Math.sin(
+                now * 0.00038 - (p.x / (width || 1)) * 0.85,
+              );
+              const breezePulse = Math.max(0, (breezeWave - 0.15) / 0.85);
+              const breeze = breezePulse * breezePulse;
+
+              // Subtle, lazy individual leaf pendulum rock (small gentle glide, never frantic zig-zagging)
+              const rockT = now * 0.00115 + p.phase;
+              const rock = Math.sin(rockT);
+              const flare = Math.cos(2 * rockT);
+
+              // Sheltered leaves near/under the oak feel slightly less breeze so leaves also land around the trunk
+              const shelter = p.variant === 0 ? 0.35 : 1;
+              const sharedWindX = (0.08 + breeze * 0.48) * shelter;
+              const sharedLiftY = -breeze * 0.2 * shelter;
+
+              const ceilingPush =
+                p.y < height * 0.14
+                  ? ((height * 0.14 - p.y) / (height * 0.14)) * 0.35
+                  : 0;
+              const targetVx = (sharedWindX + rock * 0.28) * p.depth;
+              const targetVy =
+                (0.56 - flare * 0.1 + sharedLiftY + ceilingPush) * p.depth;
+              p.vx += (targetVx - p.vx) * lerp25;
+              p.vy += (targetVy - p.vy) * lerp25;
+
+              // Gentle aerodynamic tilt aligned with the shared breeze & lazy leaf rock
+              if (p.variant !== 2) {
+                const targetAngle = -rock * 0.36 + sharedWindX * 0.45;
+                const diff = Math.atan2(
+                  Math.sin(targetAngle - p.angle),
+                  Math.cos(targetAngle - p.angle),
+                );
+                p.angle += diff * (1 - Math.pow(1 - 0.05, dt));
+              } else {
+                p.angle += (p.spin * 0.85 + rock * 0.008) * dt;
+              }
+            }
           } else {
-            const targetVx = (0.44 + sway * 0.34) * p.depth;
-            const targetVy =
-              (0.3 + Math.cos(now * 0.001 + p.phase) * 0.16) * p.depth;
-            p.vx += (targetVx - p.vx) * 0.03;
-            p.vy += (targetVy - p.vy) * 0.03;
-            p.angle += p.spin;
+            if (p.meltProgress === 0) {
+              const springCeiling =
+                p.y < height * 0.24
+                  ? ((height * 0.24 - p.y) / (height * 0.24)) * 0.45
+                  : 0;
+              const targetVx = (0.48 + sway * 0.32) * p.depth;
+              const targetVy =
+                (0.22 +
+                  Math.cos(now * 0.001 + p.phase) * 0.15 +
+                  springCeiling) *
+                p.depth;
+              p.vx += (targetVx - p.vx) * lerp30;
+              p.vy += (targetVy - p.vy) * lerp30;
+              p.angle += p.spin * dt;
+            }
           }
 
-          if (pointer.active && !calm) {
+          if (pointer.active && !calm && p.meltProgress === 0) {
             const dx = p.x - pointer.x;
             const dy = p.y - pointer.y;
             const dist = Math.hypot(dx, dy);
             if (dist < 160 && dist > 1) {
-              const factor = (1 - dist / 160) * 0.15;
+              const depthWeight = 0.45 + p.depth * 0.55;
+              const factor = (1 - dist / 160) * 0.075 * depthWeight * dt;
               if (activeSeason === "summer") {
                 p.vx +=
                   (-dy / dist) * factor * 1.3 + pointer.vx * factor * 0.15;
@@ -1397,16 +1847,220 @@ export function InteractiveField({
             }
           }
 
-          p.x += p.vx;
-          p.y += p.vy;
+          if (activeSeason === "winter" && p.meltProgress > 0) {
+            // Softly dissolve in place over ~480ms as the flake settles into a limb or Aronia stem
+            p.vx *= Math.pow(0.8, dt);
+            p.vy *= Math.pow(0.8, dt);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.meltProgress += (dt * 16.667) / 480;
+            if (p.meltProgress >= 1) {
+              p.meltProgress = 0;
+              p.y = -pad;
+              p.x = Math.random() * width;
+            }
+          } else {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
 
-          if (p.x > width + pad) p.x = -pad;
-          if (p.x < -pad) p.x = width + pad;
-          if (p.y > height + pad) {
-            p.y = -pad;
-            p.x = Math.random() * width;
+            // Only tree-plane flakes (~40%) softly dust oak limbs or Red Aronia stems (never the vertical trunk)
+            if (activeSeason === "winter" && p.vy > 0 && p.canCatchBranch) {
+              const oak = oakRef.current;
+              const bTgt = branchSnowTargetRef.current;
+              let caught = false;
+
+              if (oak) {
+                for (let sIdx = 0; sIdx < oak.segments.length; sIdx++) {
+                  const seg = oak.segments[sIdx];
+                  if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
+                  const dx = seg.ex - seg.x;
+                  if (Math.abs(dx) < 2) continue;
+
+                  const minX = Math.min(seg.x, seg.ex);
+                  const maxX = Math.max(seg.x, seg.ex);
+                  if (p.x < minX || p.x > maxX) continue;
+
+                  const u = Math.max(0.02, Math.min(0.98, (p.x - seg.x) / dx));
+                  if (seg.depth === 1 && u < 0.18) continue;
+                  const inv = 1 - u;
+                  const segY =
+                    inv * inv * seg.y + 2 * inv * u * seg.my + u * u * seg.ey;
+                  const wHere = seg.wStart * (1 - u) + seg.wEnd * u;
+                  const upperEdgeY = segY - wHere * 0.44;
+
+                  if (
+                    Math.abs(p.y - upperEdgeY) <= Math.max(3.5, wHere * 0.34)
+                  ) {
+                    const curTgt = bTgt[sIdx] ?? 0;
+                    if (curTgt < 1) {
+                      bTgt[sIdx] = Math.min(1, curTgt + 0.22);
+                      // Gently bleed a touch of dusting across the vertex into connected parent/child limbs
+                      if (
+                        seg.parentIdx !== undefined &&
+                        (bTgt[seg.parentIdx] ?? 0) < 1
+                      ) {
+                        bTgt[seg.parentIdx] = Math.min(
+                          1,
+                          (bTgt[seg.parentIdx] ?? 0) + 0.1,
+                        );
+                      }
+                      p.meltProgress = 0.01;
+                      p.vx *= 0.25;
+                      p.vy *= 0.2;
+                      caught = true;
+                      break;
+                    }
+                  }
+                }
+              }
+
+              if (!caught && aroniaSnowTargetRef.current < 1) {
+                const isMob = width < 720;
+                const aScale = isMob
+                  ? Math.max(0.85, width / 460)
+                  : Math.min(1.45, Math.max(1.05, width / 980));
+                const aBaseX = width * (isMob ? 0.9 : 0.89);
+                const aBaseY = height - 50;
+                if (
+                  p.x >= aBaseX - 155 * aScale &&
+                  p.x <= aBaseX + 20 * aScale &&
+                  p.y >= aBaseY - 155 * aScale &&
+                  p.y <= aBaseY - 22 * aScale &&
+                  Math.random() < 0.035 * dt
+                ) {
+                  aroniaSnowTargetRef.current = Math.min(
+                    1,
+                    aroniaSnowTargetRef.current + 0.16,
+                  );
+                  p.meltProgress = 0.01;
+                  p.vx *= 0.25;
+                  p.vy *= 0.2;
+                }
+              }
+            }
           }
-          if (p.y < -pad) p.y = height + pad;
+
+          // Cushioned ground landing for autumn leaves & spring petals (gentle glide-to-rest, zero flash)
+          if (
+            (activeSeason === "autumn" || activeSeason === "spring") &&
+            p.vy > 0 &&
+            p.x >= -pad &&
+            p.x <= width + pad
+          ) {
+            const gParallax = calm
+              ? 0
+              : (horizonPointerX / (width || 1) - 0.5) * 14;
+            const gSway = Math.sin(now * 0.00045) * 3;
+            const groundY = getFrontGroundY(
+              p.x,
+              width,
+              height,
+              gParallax,
+              gSway,
+            );
+            const targetOffset = 2 + ((p.phase * 7.3) % 10);
+            const targetY = groundY + targetOffset;
+            const distToGround = targetY - p.y;
+
+            // Soft air-cushion deceleration over the final 28px so leaves glide calmly to a stop
+            if (distToGround > 0 && distToGround < 28) {
+              const tNear = distToGround / 28;
+              const damp = Math.pow(0.88 + tNear * 0.1, dt);
+              p.vx *= damp;
+              p.vy = Math.max(0.14 * p.depth, p.vy * damp);
+            } else if (distToGround <= 0) {
+              const cap = activeSeason === "autumn" ? 160 : 110;
+              const settled = settledRef.current;
+              if (p.x >= 0 && p.x <= width) {
+                const landingFlutter =
+                  activeSeason === "autumn"
+                    ? getAutumnLeafFlutter(now, p)
+                    : 0.65 + 0.35 * Math.abs(Math.sin(now * 0.002 + p.phase));
+                const leafVariant = (p.variant + p.colorIdx) % 4;
+                const leafFlip: 1 | -1 = p.colorIdx % 2 === 0 ? 1 : -1;
+                settled.push({
+                  xFrac: p.x / (width || 1),
+                  yOffset: targetOffset,
+                  size: p.size,
+                  angle: p.angle,
+                  flutter: landingFlutter,
+                  colorIdx: p.colorIdx,
+                  variant: leafVariant,
+                  flipX: activeSeason === "autumn" ? leafFlip : 1,
+                  depth: p.depth,
+                  born: now,
+                });
+
+                // When carpet exceeds cap, quietly retire an older leaf buried inside a crowded pile
+                // (never leaving a weird gap in a sparse patch)
+                let activeCount = 0;
+                for (const item of settled) {
+                  if (item.retireAt === undefined) activeCount++;
+                }
+                if (activeCount > cap) {
+                  const crowdDistFrac = 36 / (width || 1);
+                  let retireCandidate: SettledItem | null = null;
+                  let fallbackOldest: SettledItem | null = null;
+                  for (let i = 0; i < settled.length; i++) {
+                    const cand = settled[i];
+                    if (cand.retireAt !== undefined) continue;
+                    if (!fallbackOldest) fallbackOldest = cand;
+                    let neighbors = 0;
+                    for (let j = 0; j < settled.length; j++) {
+                      if (i === j || settled[j].retireAt !== undefined)
+                        continue;
+                      if (
+                        Math.abs(settled[j].xFrac - cand.xFrac) < crowdDistFrac
+                      ) {
+                        neighbors++;
+                        if (neighbors >= 2) break;
+                      }
+                    }
+                    if (neighbors >= 2) {
+                      retireCandidate = cand;
+                      break;
+                    }
+                  }
+                  const toRetire = retireCandidate ?? fallbackOldest;
+                  if (toRetire) toRetire.retireAt = now;
+                }
+              }
+
+              if (activeSeason === "autumn") {
+                respawnAutumnLeaf(p, oakRef.current, height, pad);
+              } else {
+                respawnSpringPetal(p, height, pad);
+              }
+            }
+          }
+
+          if (activeSeason === "autumn") {
+            if (
+              p.x > width + pad ||
+              p.x < -pad ||
+              p.y > height + pad ||
+              p.y < -pad * 2
+            ) {
+              respawnAutumnLeaf(p, oakRef.current, height, pad);
+            }
+          } else if (activeSeason === "spring") {
+            if (
+              p.x > width + pad ||
+              p.x < -pad ||
+              p.y > height + pad ||
+              p.y < -pad
+            ) {
+              respawnSpringPetal(p, height, pad);
+            }
+          } else {
+            if (p.x > width + pad) p.x = -pad;
+            if (p.x < -pad) p.x = width + pad;
+            if (p.y > height + pad) {
+              p.y = -pad;
+              p.x = Math.random() * width;
+            }
+            if (p.y < -pad) p.y = height + pad;
+          }
         }
 
         const color = palette.particles[p.colorIdx % palette.particles.length];
@@ -1415,32 +2069,79 @@ export function InteractiveField({
 
         if (activeSeason === "winter") {
           ctx.rotate(p.angle);
-          const snowAlpha = isDark
-            ? Math.min(0.95, 0.45 + p.depth * 0.45)
-            : Math.min(1, 0.72 + p.depth * 0.28);
-          drawCrystalSnowflake(ctx, p.size, color, snowAlpha, p.variant === 0);
+          // Softly settle right onto the rising snow surface (never falling through the snow blanket)
+          const gParallax = calm
+            ? 0
+            : (horizonPointerX / (width || 1) - 0.5) * 14;
+          const gSway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
+          const surfaceY = getSnowSurfaceY(
+            p.x,
+            width,
+            height,
+            gParallax,
+            gSway,
+            snowAccumRef.current,
+          );
+          if (!staticOnly && p.meltProgress === 0 && p.y >= surfaceY + 2) {
+            if (snowTargetRef.current < 1) {
+              snowTargetRef.current = Math.min(
+                1,
+                snowTargetRef.current + 0.018,
+              );
+            }
+            p.y = -pad;
+            p.x = Math.random() * width;
+          } else {
+            const surfaceFade =
+              p.y > surfaceY - 14
+                ? Math.max(0, 1 - (p.y - (surfaceY - 14)) / 16)
+                : 1;
+            const meltFade =
+              p.meltProgress > 0 ? Math.max(0, 1 - p.meltProgress) : 1;
+            const snowAlpha =
+              (isDark
+                ? Math.min(0.95, 0.45 + p.depth * 0.45)
+                : Math.min(1, 0.72 + p.depth * 0.28)) *
+              surfaceFade *
+              meltFade;
+            if (snowAlpha > 0.01) {
+              drawCrystalSnowflake(ctx, p.size, color, snowAlpha, p.variant);
+            }
+          }
         } else if (activeSeason === "spring") {
           ctx.rotate(p.angle);
           const flutter =
             0.65 + 0.35 * Math.abs(Math.sin(now * 0.002 + p.phase));
           ctx.scale(flutter, 1);
-          const petalAlpha = isDark
-            ? Math.min(0.88, 0.48 + p.depth * 0.35)
-            : Math.min(0.95, 0.62 + p.depth * 0.32);
-          drawPetal(ctx, p.size, color, petalAlpha);
+          const meltFade =
+            p.meltProgress > 0 ? Math.max(0, 1 - p.meltProgress) : 1;
+          const petalAlpha =
+            (isDark
+              ? Math.min(0.88, 0.48 + p.depth * 0.35)
+              : Math.min(0.95, 0.62 + p.depth * 0.32)) * meltFade;
+          if (petalAlpha > 0.01) {
+            drawPetal(ctx, p.size, color, petalAlpha);
+          }
         } else if (activeSeason === "autumn") {
           ctx.rotate(p.angle);
-          const flutter =
-            0.55 + 0.45 * Math.abs(Math.cos(now * 0.0018 + p.phase));
-          ctx.scale(flutter, 1);
-          drawOakLeafShape(
-            ctx,
-            p.size,
-            color,
-            (isDark ? 0.62 : 0.68) * p.depth,
-            isDark,
-            true,
-          );
+          const flutter = getAutumnLeafFlutter(now, p);
+          const leafFlip = p.colorIdx % 2 === 0 ? 1 : -1;
+          ctx.scale(flutter * leafFlip, 1);
+          const meltFade =
+            p.meltProgress > 0 ? Math.max(0, 1 - p.meltProgress) : 1;
+          const leafAlpha =
+            (isDark ? 0.62 : 0.68) * p.depth * p.spawnFade * meltFade;
+          if (leafAlpha > 0.01) {
+            drawOakLeafShape(
+              ctx,
+              p.size,
+              color,
+              leafAlpha,
+              isDark,
+              true,
+              (p.variant + p.colorIdx) % 4,
+            );
+          }
         } else {
           if (isDark) {
             // Crisp Photinus pyralis flash (~0.28s light-up, brief bright peak, smooth natural fade)
@@ -1471,6 +2172,21 @@ export function InteractiveField({
 
         ctx.restore();
       }
+
+      // 7. Fallen autumn oak leaves & spring petals resting along the foreground hill
+      //    Drawn right after the particle update so landing handoffs have zero 1-frame flicker
+      drawSettledGroundFlora(
+        ctx,
+        settledRef.current,
+        width,
+        height,
+        now,
+        staticOnly,
+        horizonPointerX,
+        palette,
+        activeSeason,
+        isDark,
+      );
 
       ctx.globalAlpha = 1;
     };

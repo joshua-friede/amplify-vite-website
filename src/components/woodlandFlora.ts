@@ -140,6 +140,8 @@ interface BranchSegment {
   wEnd: number;
   depth: number;
   isTrunk?: boolean;
+  parentIdx?: number;
+  hasChildren?: boolean;
 }
 
 interface LeafAnchor {
@@ -181,7 +183,65 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Iconic White / Bur Oak lobed leaf shape — shared between canopy & falling leaves */
+interface LeafCurlSpec {
+  bend: number;
+  sTwist: number;
+  curlL: number;
+  curlR: number;
+  widthScale: number;
+  tipDrop: number;
+  skewY: number;
+  shadeSide: -1 | 0 | 1;
+}
+
+const OAK_LEAF_VARIANTS: LeafCurlSpec[] = [
+  // 0: Gently arched asymmetric broad Bur Oak leaf
+  {
+    bend: 0.14,
+    sTwist: 0.05,
+    curlL: 0.94,
+    curlR: 1.04,
+    widthScale: 1.0,
+    tipDrop: 0.03,
+    skewY: 0.06,
+    shadeSide: 1,
+  },
+  // 1: Cupped / curled dry leaf (right margin rolled inward in 3/4 view)
+  {
+    bend: 0.3,
+    sTwist: -0.06,
+    curlL: 1.04,
+    curlR: 0.54,
+    widthScale: 0.96,
+    tipDrop: 0.09,
+    skewY: -0.08,
+    shadeSide: 1,
+  },
+  // 2: Slender S-twisted wind-curved leaf (left margin curled)
+  {
+    bend: -0.24,
+    sTwist: 0.11,
+    curlL: 0.58,
+    curlR: 1.02,
+    widthScale: 0.86,
+    tipDrop: 0.07,
+    skewY: 0.1,
+    shadeSide: -1,
+  },
+  // 3: Deeply curled autumn leaf (arched spine, folded half-profile)
+  {
+    bend: 0.38,
+    sTwist: 0.04,
+    curlL: 1.0,
+    curlR: 0.38,
+    widthScale: 0.92,
+    tipDrop: 0.14,
+    skewY: -0.1,
+    shadeSide: 1,
+  },
+];
+
+/** Iconic White / Bur Oak lobed leaf with organic asymmetry, 3D curl & fold shading */
 export function drawOakLeafShape(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -189,143 +249,152 @@ export function drawOakLeafShape(
   alpha: number,
   isDark: boolean,
   withStem = true,
+  variant = 0,
 ) {
   const s = size;
+  const spec =
+    OAK_LEAF_VARIANTS[
+      ((variant % OAK_LEAF_VARIANTS.length) + OAK_LEAF_VARIANTS.length) %
+        OAK_LEAF_VARIANTS.length
+    ];
+
+  const warp = (bx: number, by: number): [number, number] => {
+    const v = Math.max(0, Math.min(1, (1.04 - by) / 2.36));
+    const sideScale = bx >= 0 ? spec.curlR : spec.curlL;
+    const xCurved =
+      bx * sideScale * spec.widthScale +
+      spec.bend * v * v +
+      spec.sTwist * Math.sin(v * Math.PI);
+    const yCurved =
+      by * (1 - spec.tipDrop * v * v) +
+      (bx >= 0 ? spec.skewY : -spec.skewY) * Math.abs(bx) * 0.14;
+    return [xCurved * s, yCurved * s];
+  };
+
+  const bc = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    x3: number,
+    y3: number,
+  ) => {
+    const [p1x, p1y] = warp(x1, y1);
+    const [p2x, p2y] = warp(x2, y2);
+    const [p3x, p3y] = warp(x3, y3);
+    ctx.bezierCurveTo(p1x, p1y, p2x, p2y, p3x, p3y);
+  };
+
+  const buildBladePath = () => {
+    ctx.beginPath();
+    // Authentic Quercus macrocarpa (Bur Oak) obovate fiddle silhouette:
+    // broad flaring upper crown with shallow upper sinuses -> dramatic deep central waist -> narrower basal lobes
+    const [tipX, tipY] = warp(0, -1.34);
+    ctx.moveTo(tipX, tipY);
+
+    // Right side: broad rounded apex lobe -> shallow notch -> flaring upper crown -> huge wide shoulder
+    bc(0.32, -1.34, 0.42, -1.14, 0.28, -1.02);
+    bc(0.54, -1.08, 0.88, -0.98, 0.9, -0.76);
+    bc(0.92, -0.58, 0.64, -0.6, 0.46, -0.54);
+    bc(0.76, -0.56, 1.08, -0.44, 1.04, -0.18);
+    // Dramatic deep central Bur Oak "waist" sinus cutting almost to the midrib
+    bc(1.0, 0.04, 0.42, -0.06, 0.16, 0.06);
+    // Narrower lower lobe & small basal lobe tapering cleanly to the cuneate base
+    bc(0.46, 0.08, 0.68, 0.2, 0.62, 0.38);
+    bc(0.56, 0.52, 0.34, 0.46, 0.2, 0.52);
+    bc(0.36, 0.58, 0.4, 0.72, 0.28, 0.82);
+    bc(0.18, 0.9, 0.08, 0.96, 0, 1.04);
+
+    // Left side: subtle natural asymmetry in lobe width & waist height
+    bc(-0.08, 0.96, -0.16, 0.9, -0.26, 0.8);
+    bc(-0.36, 0.7, -0.32, 0.56, -0.18, 0.5);
+    bc(-0.32, 0.44, -0.52, 0.5, -0.58, 0.34);
+    bc(-0.64, 0.16, -0.42, 0.04, -0.14, 0.02);
+    // Deep central waist opening back up into the broad upper crown
+    bc(-0.4, -0.1, -0.96, 0.0, -0.98, -0.22);
+    bc(-1.02, -0.46, -0.7, -0.58, -0.42, -0.56);
+    bc(-0.6, -0.62, -0.88, -0.62, -0.86, -0.8);
+    bc(-0.84, -1.0, -0.5, -1.1, -0.26, -1.04);
+    bc(-0.4, -1.16, -0.3, -1.34, 0, -1.34);
+    ctx.closePath();
+  };
+
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
-
-  ctx.beginPath();
-  ctx.moveTo(0, -1.32 * s);
-  ctx.bezierCurveTo(
-    0.24 * s,
-    -1.32 * s,
-    0.28 * s,
-    -1.06 * s,
-    0.18 * s,
-    -0.92 * s,
-  );
-  ctx.bezierCurveTo(
-    0.38 * s,
-    -1.02 * s,
-    0.68 * s,
-    -0.96 * s,
-    0.72 * s,
-    -0.72 * s,
-  );
-  ctx.bezierCurveTo(
-    0.75 * s,
-    -0.52 * s,
-    0.44 * s,
-    -0.52 * s,
-    0.24 * s,
-    -0.44 * s,
-  );
-  ctx.bezierCurveTo(
-    0.56 * s,
-    -0.44 * s,
-    0.92 * s,
-    -0.34 * s,
-    0.9 * s,
-    -0.06 * s,
-  );
-  ctx.bezierCurveTo(0.88 * s, 0.14 * s, 0.5 * s, 0.06 * s, 0.26 * s, 0.12 * s);
-  ctx.bezierCurveTo(0.54 * s, 0.16 * s, 0.74 * s, 0.28 * s, 0.68 * s, 0.48 * s);
-  ctx.bezierCurveTo(0.62 * s, 0.64 * s, 0.36 * s, 0.52 * s, 0.2 * s, 0.56 * s);
-  ctx.bezierCurveTo(0.38 * s, 0.64 * s, 0.42 * s, 0.8 * s, 0.28 * s, 0.88 * s);
-  ctx.bezierCurveTo(0.16 * s, 0.94 * s, 0.08 * s, 0.98 * s, 0, 1.04 * s);
-
-  ctx.bezierCurveTo(
-    -0.08 * s,
-    0.98 * s,
-    -0.16 * s,
-    0.94 * s,
-    -0.28 * s,
-    0.88 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.42 * s,
-    0.8 * s,
-    -0.38 * s,
-    0.64 * s,
-    -0.2 * s,
-    0.56 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.36 * s,
-    0.52 * s,
-    -0.62 * s,
-    0.64 * s,
-    -0.68 * s,
-    0.48 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.74 * s,
-    0.28 * s,
-    -0.54 * s,
-    0.16 * s,
-    -0.26 * s,
-    0.12 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.5 * s,
-    0.06 * s,
-    -0.88 * s,
-    0.14 * s,
-    -0.9 * s,
-    -0.06 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.92 * s,
-    -0.34 * s,
-    -0.56 * s,
-    -0.44 * s,
-    -0.24 * s,
-    -0.44 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.44 * s,
-    -0.52 * s,
-    -0.75 * s,
-    -0.52 * s,
-    -0.72 * s,
-    -0.72 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.68 * s,
-    -0.96 * s,
-    -0.38 * s,
-    -1.02 * s,
-    -0.18 * s,
-    -0.92 * s,
-  );
-  ctx.bezierCurveTo(-0.28 * s, -1.06 * s, -0.24 * s, -1.32 * s, 0, -1.32 * s);
-  ctx.closePath();
+  buildBladePath();
   ctx.fill();
 
+  // Subtle 3D cupped fold shading along the curled half of the blade
+  if (spec.shadeSide !== 0) {
+    ctx.save();
+    buildBladePath();
+    ctx.clip();
+    const [b0x, b0y] = warp(0, 1.08);
+    const [b1x, b1y] = warp(0, 0.32);
+    const [b2x, b2y] = warp(0, -0.46);
+    const [b3x, b3y] = warp(0, -1.36);
+    const edgeX = spec.shadeSide * 1.45 * s;
+    ctx.beginPath();
+    ctx.moveTo(b0x, b0y);
+    ctx.bezierCurveTo(b1x, b1y, b2x, b2y, b3x, b3y);
+    ctx.lineTo(b3x + edgeX, b3y);
+    ctx.lineTo(b0x + edgeX, b0y);
+    ctx.closePath();
+    ctx.fillStyle = isDark ? "rgba(6, 3, 2, 0.28)" : "rgba(38, 18, 8, 0.17)";
+    ctx.globalAlpha = alpha;
+    ctx.fill();
+    ctx.restore();
+  }
+
   if (withStem) {
+    ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(0.8, s * 0.085);
+    const [st0x, st0y] = warp(0, 0.98);
     ctx.beginPath();
-    ctx.moveTo(0, 0.98 * s);
-    ctx.quadraticCurveTo(0.06 * s, 1.24 * s, 0.12 * s, 1.44 * s);
+    ctx.moveTo(st0x, st0y);
+    ctx.quadraticCurveTo(
+      st0x + (0.06 - spec.bend * 0.16) * s,
+      st0y + 0.26 * s,
+      st0x + (0.12 - spec.bend * 0.34) * s,
+      st0y + 0.46 * s,
+    );
     ctx.stroke();
   }
 
-  ctx.globalAlpha = alpha * 0.34;
+  // Curved organic midrib & lateral lobe veins following the warped Bur Oak crown & basal lobes
+  ctx.globalAlpha = alpha * 0.32;
   ctx.strokeStyle = isDark ? "#140c08" : "#fffcf5";
   ctx.lineWidth = Math.max(0.55, s * 0.06);
+  const [m0x, m0y] = warp(0, 0.95);
+  const [m1x, m1y] = warp(0, 0.25);
+  const [m2x, m2y] = warp(0, -0.45);
+  const [m3x, m3y] = warp(0, -1.08);
+  const [v1ax, v1ay] = warp(0, -0.58);
+  const [v1rx, v1ry] = warp(0.7, -0.8);
+  const [v1lx, v1ly] = warp(-0.66, -0.82);
+  const [v2ax, v2ay] = warp(0, -0.18);
+  const [v2rx, v2ry] = warp(0.84, -0.32);
+  const [v2lx, v2ly] = warp(-0.8, -0.34);
+  const [v3ax, v3ay] = warp(0, 0.44);
+  const [v3rx, v3ry] = warp(0.46, 0.32);
+  const [v3lx, v3ly] = warp(-0.42, 0.3);
   ctx.beginPath();
-  ctx.moveTo(0, 0.95 * s);
-  ctx.lineTo(0, -1.06 * s);
-  ctx.moveTo(0, -0.5 * s);
-  ctx.lineTo(0.54 * s, -0.72 * s);
-  ctx.moveTo(0, 0.05 * s);
-  ctx.lineTo(0.72 * s, -0.12 * s);
-  ctx.moveTo(0, -0.5 * s);
-  ctx.lineTo(-0.54 * s, -0.72 * s);
-  ctx.moveTo(0, 0.05 * s);
-  ctx.lineTo(-0.72 * s, -0.12 * s);
+  ctx.moveTo(m0x, m0y);
+  ctx.bezierCurveTo(m1x, m1y, m2x, m2y, m3x, m3y);
+  ctx.moveTo(v1ax, v1ay);
+  ctx.lineTo(v1rx, v1ry);
+  ctx.moveTo(v1ax, v1ay);
+  ctx.lineTo(v1lx, v1ly);
+  ctx.moveTo(v2ax, v2ay);
+  ctx.lineTo(v2rx, v2ry);
+  ctx.moveTo(v2ax, v2ay);
+  ctx.lineTo(v2lx, v2ly);
+  ctx.moveTo(v3ax, v3ay);
+  ctx.lineTo(v3rx, v3ry);
+  ctx.moveTo(v3ax, v3ay);
+  ctx.lineTo(v3lx, v3ly);
   ctx.stroke();
 }
 
@@ -336,7 +405,6 @@ function drawBurAcorn(
   s: number,
   angle: number,
   pal: FloraPalette,
-  capOnly: boolean,
   layerAlpha = 1,
 ) {
   ctx.save();
@@ -351,21 +419,19 @@ function drawBurAcorn(
   ctx.lineTo(0, 0);
   ctx.stroke();
 
-  if (!capOnly) {
-    ctx.fillStyle = pal.acornNut;
-    ctx.beginPath();
-    ctx.ellipse(0, s * 0.85, s * 0.56, s * 0.72, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.12, s * 1.5);
-    ctx.lineTo(0, s * 1.72);
-    ctx.lineTo(s * 0.12, s * 1.5);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
-    ctx.beginPath();
-    ctx.ellipse(-s * 0.2, s * 0.9, s * 0.12, s * 0.26, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.fillStyle = pal.acornNut;
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.85, s * 0.56, s * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.12, s * 1.5);
+  ctx.lineTo(0, s * 1.72);
+  ctx.lineTo(s * 0.12, s * 1.5);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.2, s * 0.9, s * 0.12, s * 0.26, -0.2, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.fillStyle = pal.acornCap;
   ctx.beginPath();
@@ -483,6 +549,105 @@ function strokeQuadSubrange(
 }
 
 /**
+ * Appends a sleek, clockwise (+1 winding) light snow dusting hugging the exact
+ * sky-facing bark edge of a branch segment, flowing smoothly right through fork
+ * vertices with zero gaps and zero chunky blobs.
+ */
+function addBranchSnowDustingPath(
+  ctx: CanvasRenderingContext2D,
+  seg: BranchSegment,
+  sw0: number,
+  sw1: number,
+  sw2: number,
+  smooth: number,
+) {
+  const x0 = seg.x + sw0;
+  const y0 = seg.y;
+  const mx = seg.mx + sw1;
+  const my = seg.my;
+  const x1 = seg.ex + sw2;
+  const y1 = seg.ey;
+
+  // Primary limbs emerge cleanly outside the trunk bark; upper branches start right at u = 0 so forks stay seamless
+  const uStart = seg.depth === 1 ? 0.18 : 0;
+  const uEnd = seg.hasChildren ? 1 : 0.96;
+  const steps = 8;
+
+  const topPts: [number, number][] = [];
+  const botPts: [number, number][] = [];
+  let joinX = 0;
+  let joinY = 0;
+  let joinR = 0;
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = uStart + (uEnd - uStart) * t;
+    const inv = 1 - u;
+    const px = inv * inv * x0 + 2 * inv * u * mx + u * u * x1;
+    const py = inv * inv * y0 + 2 * inv * u * my + u * u * y1;
+
+    const tx = 2 * inv * (mx - x0) + 2 * u * (x1 - mx);
+    const ty = 2 * inv * (my - y0) + 2 * u * (y1 - my);
+    const mag = Math.hypot(tx, ty) || 1;
+    const nx = -ty / mag;
+    const ny = tx / mag;
+
+    // Pick the exact upper (sky-facing) bark rim regardless of left/right growth direction
+    const upSign = ny > 0 ? -1 : 1;
+    const wHere = seg.wStart * (1 - u) + seg.wEnd * u;
+    const r = wHere * 0.48;
+    const ux = px + upSign * nx * r;
+    const uy = py + upSign * ny * r;
+
+    // Smooth slope attenuation so angled branches at forks stay softly dusted without abrupt cutoffs
+    const skyFace = Math.abs(tx) / mag;
+    const slopeFactor = 0.24 + 0.76 * Math.pow(skyFace, 0.75);
+
+    // Gentle feathering out of the trunk collar and at terminal twig tips; full through branch forks
+    let endEnv = 1;
+    if (seg.depth === 1 && t < 0.16) {
+      endEnv *= Math.sin((t / 0.16) * Math.PI * 0.5);
+    }
+    if (!seg.hasChildren && t > 0.78) {
+      endEnv *= Math.sin(((1 - t) / 0.22) * Math.PI * 0.5);
+    }
+
+    const dustThick =
+      Math.min(4.0, Math.max(1.3, wHere * 0.26)) *
+      smooth *
+      slopeFactor *
+      endEnv;
+
+    topPts.push([ux, uy - dustThick * 0.4]);
+    botPts.push([ux, uy + dustThick * 0.68]);
+
+    if (i === 0 && seg.depth >= 2 && dustThick > 0.4) {
+      joinX = ux;
+      joinY = uy + dustThick * 0.14;
+      joinR = dustThick * 0.54;
+    }
+  }
+
+  // Always emit clockwise (+1 screen winding) so all limbs fuse cleanly in one nonzero fill pass
+  if (topPts[steps][0] >= topPts[0][0]) {
+    ctx.moveTo(topPts[0][0], topPts[0][1]);
+    for (let i = 1; i <= steps; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
+    for (let i = steps; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
+  } else {
+    ctx.moveTo(topPts[steps][0], topPts[steps][1]);
+    for (let i = steps - 1; i >= 0; i--) ctx.lineTo(topPts[i][0], topPts[i][1]);
+    for (let i = 0; i <= steps; i++) ctx.lineTo(botPts[i][0], botPts[i][1]);
+  }
+  ctx.closePath();
+
+  // Tiny exact-thickness vertex join (like lineJoin="round") so bends at forks have zero hairline notches
+  if (joinR > 0.35) {
+    ctx.moveTo(joinX + joinR, joinY);
+    ctx.arc(joinX, joinY, joinR, 0, Math.PI * 2, false);
+  }
+}
+
+/**
  * Deterministic ancient Bur Oak skeleton: thick buttressed trunk, strong central
  * leader climbing to a balanced dome, responsive on both desktop & mobile.
  */
@@ -531,6 +696,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     wStart: number,
     depth: number,
     maxDepth: number,
+    parentIdx?: number,
   ) {
     const wEnd = Math.max(1.4, wStart * 0.7);
     const kink = (rand() - 0.5) * (depth === 1 ? 0.24 : 0.34);
@@ -539,7 +705,20 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     const ex = mx + Math.cos(angle - kink * 0.35) * (len * 0.48);
     const ey = my + Math.sin(angle - kink * 0.35) * (len * 0.48);
 
-    segments.push({ x, y, mx, my, ex, ey, wStart, wEnd, depth });
+    const segIdx = segments.length;
+    segments.push({
+      x,
+      y,
+      mx,
+      my,
+      ex,
+      ey,
+      wStart,
+      wEnd,
+      depth,
+      parentIdx,
+      hasChildren: depth < maxDepth,
+    });
 
     if (depth >= 2) {
       // Terminal rosette attached right at twig tip
@@ -580,6 +759,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
       wEnd,
       depth + 1,
       maxDepth,
+      segIdx,
     );
     growBranch(
       ex,
@@ -589,6 +769,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
       wEnd,
       depth + 1,
       maxDepth,
+      segIdx,
     );
 
     if (depth === 1 && rand() < 0.7) {
@@ -601,6 +782,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
         wEnd * 0.82,
         depth + 1,
         maxDepth,
+        segIdx,
       );
     }
   }
@@ -716,6 +898,7 @@ export function drawBurOak(
   now: number,
   staticOnly: boolean,
   pointerNormX: number,
+  branchSnow?: number[],
 ) {
   const pal = FLORA_PALETTES[season][theme];
   const isDark = theme === "dark";
@@ -753,6 +936,7 @@ export function drawBurOak(
         (season === "spring" ? 0.68 : 0.76) * layer,
         isDark,
         true,
+        season === "autumn" ? i % 4 : i % 3,
       );
       ctx.restore();
     }
@@ -804,10 +988,11 @@ export function drawBurOak(
   ctx.fill("nonzero");
   ctx.restore();
 
-  // 3. Bark highlights & winter snow ridges (starting outside the trunk edge on primary limbs)
+  // 3. Bark highlights (starting outside the trunk edge on primary limbs)
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (const seg of tree.segments) {
+  for (let segIdx = 0; segIdx < tree.segments.length; segIdx++) {
+    const seg = tree.segments[segIdx];
     const sw0 = swayAt(seg.y);
     const sw1 = swayAt(seg.my);
     const sw2 = swayAt(seg.ey);
@@ -832,58 +1017,49 @@ export function drawBurOak(
         0,
       );
     }
+  }
 
-    // Crisp winter snow resting along upper surface of exposed horizontal limbs
-    if (
-      season === "winter" &&
-      !seg.isTrunk &&
-      seg.depth >= 1 &&
-      seg.depth <= 2
-    ) {
-      const dx = seg.ex - seg.x;
-      const dy = seg.ey - seg.y;
-      if (Math.abs(dx) > Math.abs(dy) * 0.5) {
-        ctx.strokeStyle = pal.snow;
-        ctx.globalAlpha = (isDark ? 0.62 : 0.78) * layer;
-        ctx.lineWidth = Math.max(1.6, seg.wStart * 0.28);
-        const lift = seg.wStart * 0.34;
-        const uStart = seg.depth === 1 ? 0.26 : 0.08;
-        strokeQuadSubrange(
+  // 3b. Subtle, translucent winter snow dusting flowing continuously along upper branch rims
+  //     Filled in ONE unified nonzero pass so fork vertices stay seamless with zero gaps or blobs.
+  if (season === "winter" && branchSnow && branchSnow.length > 0) {
+    let peakSnow = 0;
+    for (let i = 0; i < branchSnow.length; i++) {
+      if (branchSnow[i] > peakSnow) peakSnow = branchSnow[i];
+    }
+
+    if (peakSnow > 0.004) {
+      const fadeIn = Math.min(1, peakSnow * 3.2);
+      ctx.save();
+      ctx.beginPath();
+      for (let segIdx = 0; segIdx < tree.segments.length; segIdx++) {
+        const seg = tree.segments[segIdx];
+        if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
+        const limbSnow = Math.max(0, Math.min(1, branchSnow[segIdx] ?? 0));
+        if (limbSnow <= 0.004) continue;
+        const smooth = limbSnow * (2 - limbSnow);
+        addBranchSnowDustingPath(
           ctx,
-          seg.x + sw0,
-          seg.y,
-          seg.mx + sw1,
-          seg.my,
-          seg.ex + sw2,
-          seg.ey,
-          uStart,
-          0,
-          0,
-          -lift,
-          -lift * 0.8,
+          seg,
+          swayAt(seg.y),
+          swayAt(seg.my),
+          swayAt(seg.ey),
+          smooth,
         );
       }
+      ctx.fillStyle = pal.snow;
+      ctx.globalAlpha = (isDark ? 0.68 : 0.86) * fadeIn;
+      ctx.fill("nonzero");
+      ctx.restore();
     }
   }
 
-  // 4. Hanging Bur Oak Acorns
-  if (season !== "spring") {
+  // 4. Hanging Bur Oak Acorns (autumn only)
+  if (season === "autumn") {
     for (const ac of tree.acornAnchors) {
       const sw = swayAt(ac.y);
       const swing = staticOnly ? 0 : Math.sin(t * 1.4 + ac.phase) * 0.08;
-      const capOnly = season === "winter";
-      if (capOnly && !ac.pair) continue;
-      drawBurAcorn(
-        ctx,
-        ac.x + sw,
-        ac.y,
-        ac.size,
-        ac.angle + swing,
-        pal,
-        capOnly,
-        layer,
-      );
-      if (ac.pair && !capOnly) {
+      drawBurAcorn(ctx, ac.x + sw, ac.y, ac.size, ac.angle + swing, pal, layer);
+      if (ac.pair) {
         drawBurAcorn(
           ctx,
           ac.x + sw + ac.size * 0.9,
@@ -891,7 +1067,6 @@ export function drawBurOak(
           ac.size * 0.88,
           ac.angle - 0.25 + swing,
           pal,
-          false,
           layer,
         );
       }
@@ -916,6 +1091,7 @@ export function drawBurOak(
       (season === "winter" ? 0.55 : 0.8) * layer,
       isDark,
       true,
+      season === "winter" ? 3 : season === "autumn" ? i % 4 : i % 3,
     );
     ctx.restore();
   }
@@ -1013,6 +1189,7 @@ function drawAroniaBerryCluster(
   scale: number,
   pal: FloraPalette,
   layerAlpha: number,
+  snowLevel = 0,
 ) {
   const offsets: [number, number][] = [
     [0, 0],
@@ -1042,6 +1219,22 @@ function drawAroniaBerryCluster(
     ctx.beginPath();
     ctx.arc(ox - 1.0 * scale, oy - 1.1 * scale, 0.95 * scale, 0, Math.PI * 2);
     ctx.fill();
+
+    // Delicate winter snow cap dusting the top of each crimson berry
+    if (snowLevel > 0.01) {
+      ctx.globalAlpha = Math.min(0.95, 0.88 * layerAlpha * snowLevel);
+      ctx.fillStyle = pal.snow;
+      ctx.beginPath();
+      ctx.arc(
+        ox,
+        oy - 1.1 * scale,
+        (2.1 + 0.85 * snowLevel) * scale,
+        Math.PI * 1.08,
+        -Math.PI * 0.08,
+      );
+      ctx.closePath();
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -1056,6 +1249,7 @@ export function drawRedAronia(
   now: number,
   staticOnly: boolean,
   pointerNormX: number,
+  snowAccum = 0,
 ) {
   const pal = FLORA_PALETTES[season][theme];
   const layer = theme === "dark" ? 0.54 : 0.76;
@@ -1146,6 +1340,71 @@ export function drawRedAronia(
     ctx.moveTo(p0[0], p0[1]);
     ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
     ctx.stroke();
+
+    // Soft, clumpy winter snow cushion resting along the upper arching Aronia stems
+    const stemOnset = i * 0.08;
+    const stemSnow =
+      season === "winter"
+        ? Math.max(0, Math.min(1, (snowAccum - stemOnset) / (1 - stemOnset)))
+        : 0;
+    const smoothStemSnow = stemSnow * (2 - stemSnow);
+    if (smoothStemSnow > 0.004) {
+      const steps = 12;
+      const uStart = 0.28;
+      const uEnd = 0.98;
+      const stemW = st.w * Math.min(1.2, scale);
+      const topPts: [number, number][] = [];
+      const botPts: [number, number][] = [];
+
+      for (let sIdx = 0; sIdx <= steps; sIdx++) {
+        const f = sIdx / steps;
+        const u = uStart + (uEnd - uStart) * f;
+        const inv = 1 - u;
+        const sx =
+          inv ** 3 * p0[0] +
+          3 * inv ** 2 * u * p1[0] +
+          3 * inv * u ** 2 * p2[0] +
+          u ** 3 * p3[0];
+        const sy =
+          inv ** 3 * p0[1] +
+          3 * inv ** 2 * u * p1[1] +
+          3 * inv * u ** 2 * p2[1] +
+          u ** 3 * p3[1];
+        const tx =
+          3 * inv ** 2 * (p1[0] - p0[0]) +
+          6 * inv * u * (p2[0] - p1[0]) +
+          3 * u ** 2 * (p3[0] - p2[0]);
+        const ty =
+          3 * inv ** 2 * (p1[1] - p0[1]) +
+          6 * inv * u * (p2[1] - p1[1]) +
+          3 * u ** 2 * (p3[1] - p2[1]);
+        const horiz = Math.abs(tx) / (Math.hypot(tx, ty) || 1);
+        const angleW = Math.pow(Math.max(0, (horiz - 0.2) / 0.8), 0.75);
+        const env = Math.sin(f * Math.PI);
+        const clump =
+          0.76 +
+          0.26 * Math.sin(f * Math.PI * 3.1 + i * 2.1) +
+          0.14 * Math.cos(f * Math.PI * 5.2 + i * 3.4);
+        const thick =
+          (stemW * 0.65 + 1.5) *
+          smoothStemSnow *
+          angleW *
+          clump *
+          (0.25 + env * 0.75);
+        const rimY = sy - stemW * (0.42 - smoothStemSnow * 0.2);
+        topPts.push([sx, rimY - thick]);
+        botPts.push([sx, rimY]);
+      }
+
+      ctx.fillStyle = pal.snow;
+      ctx.globalAlpha = (theme === "dark" ? 0.66 : 0.84) * smoothStemSnow;
+      ctx.beginPath();
+      ctx.moveTo(topPts[0][0], topPts[0][1]);
+      for (let k = 1; k <= steps; k++) ctx.lineTo(topPts[k][0], topPts[k][1]);
+      for (let k = steps; k >= 0; k--) ctx.lineTo(botPts[k][0], botPts[k][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Alternate phyllotaxis along the actual Bézier tangent of each arching stem
     const nodes = [0.3, 0.44, 0.58, 0.72, 0.85, 0.97];
@@ -1249,6 +1508,7 @@ export function drawRedAronia(
           scale * 0.9,
           pal,
           layer * 1.15,
+          smoothStemSnow,
         );
       }
     }
