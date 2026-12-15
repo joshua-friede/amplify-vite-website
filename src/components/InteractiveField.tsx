@@ -638,23 +638,23 @@ function getMoonSprite(
     mctx.fill();
   }
 
-  // 5. Realistic softly feathered lunar phase shadow (waxing lit right, waning lit left)
+  // 5. Softly feathered lunar phase mask via alpha (waxing lit right, waning lit left)
+  //    Unlit side fades into the night sky with only a ~4% whisper of earthshine (no dark cutout)
   if (illumination < 0.995) {
-    const shadowCanvas = document.createElement("canvas");
-    shadowCanvas.width = size;
-    shadowCanvas.height = size;
-    const sctx = shadowCanvas.getContext("2d");
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = size;
+    maskCanvas.height = size;
+    const sctx = maskCanvas.getContext("2d");
     if (sctx) {
       const waxing = phase <= 0.5;
       const cosP = Math.cos(2 * Math.PI * phase);
       const rx = Math.max(0.01, r * Math.abs(cosP));
 
-      // Fill shadow mask everywhere except the illuminated phase
-      sctx.fillStyle = "rgba(6, 10, 18, 0.92)";
+      // Barely-there earthshine base so the unlit hemisphere dissolves naturally into the sky
+      sctx.fillStyle = "rgba(0, 0, 0, 0.045)";
       sctx.fillRect(0, 0, size, size);
 
       if (illumination > 0.008) {
-        sctx.globalCompositeOperation = "destination-out";
         sctx.filter = "blur(3.2px)";
         sctx.fillStyle = "#000000";
         sctx.beginPath();
@@ -686,7 +686,9 @@ function getMoonSprite(
         sctx.closePath();
         sctx.fill();
       }
-      mctx.drawImage(shadowCanvas, 0, 0);
+      mctx.globalCompositeOperation = "destination-in";
+      mctx.drawImage(maskCanvas, 0, 0);
+      mctx.globalCompositeOperation = "source-over";
     }
   }
 
@@ -743,41 +745,47 @@ function drawSkyCelestials(
       ctx.fill();
     }
 
-    // 2. Real astronomical lunar phase + subtle lunar maria texture & halo scaled to illumination
+    // 2. Real astronomical lunar phase + subtle lunar maria texture & glow biased to lit limb
     const { phase, illumination } = getLunarPhase();
     const moonR = width < 640 ? 16 : 22;
-    const haloStrength = 0.35 + illumination * 0.65;
+    const moonTilt = -0.2;
+    const haloStrength = 0.06 + Math.pow(illumination, 0.85) * 0.74;
+    const litDir = phase <= 0.5 ? 1 : -1;
+    const litShift = litDir * (1 - illumination) * moonR * 0.45;
+    const haloX = cx + Math.cos(moonTilt) * litShift;
+    const haloY = cy + Math.sin(moonTilt) * litShift;
+    const haloR = moonR * (3.2 + illumination * 2.2);
     const halo = ctx.createRadialGradient(
-      cx,
-      cy,
-      moonR * 0.4,
-      cx,
-      cy,
-      moonR * (4.4 + illumination * 1.6),
+      haloX,
+      haloY,
+      moonR * 0.25,
+      haloX,
+      haloY,
+      haloR,
     );
     const haloTint =
       season === "autumn"
-        ? `rgba(255, 224, 178, ${(0.15 * haloStrength).toFixed(3)})`
+        ? `rgba(255, 224, 178, ${(0.11 * haloStrength).toFixed(3)})`
         : season === "winter"
-          ? `rgba(186, 220, 255, ${(0.16 * haloStrength).toFixed(3)})`
-          : `rgba(226, 240, 255, ${(0.14 * haloStrength).toFixed(3)})`;
+          ? `rgba(186, 220, 255, ${(0.12 * haloStrength).toFixed(3)})`
+          : `rgba(226, 240, 255, ${(0.11 * haloStrength).toFixed(3)})`;
     halo.addColorStop(0, haloTint);
     halo.addColorStop(
       0.45,
-      `rgba(210, 230, 255, ${(0.045 * haloStrength).toFixed(3)})`,
+      `rgba(210, 230, 255, ${(0.032 * haloStrength).toFixed(3)})`,
     );
     halo.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.globalAlpha = 1;
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, moonR * (4.4 + illumination * 1.6), 0, Math.PI * 2);
+    ctx.arc(haloX, haloY, haloR, 0, Math.PI * 2);
     ctx.fill();
 
     // Render cached semi-realistic real-phase Moon sprite
     const moonSprite = getMoonSprite(season, phase, illumination);
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(-0.2);
+    ctx.rotate(moonTilt);
     ctx.globalAlpha = 0.94;
     const drawSize = moonR * (128 / 56);
     ctx.drawImage(moonSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
