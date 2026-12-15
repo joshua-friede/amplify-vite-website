@@ -1,27 +1,16 @@
 {
-  "name": "Josh Friede - Software Engineer",
+  "name": "Josh Friede",
   "short_name": "Josh Friede",
-  "description": "Personal website of Josh Friede, Software Engineer at Indeed",
+  "description": "Personal landing page of Josh Friede, Software Engineer.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
-  "theme_color": "#1e40af",
-  "orientation": "portrait-primary",
+  "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "/favicon-16x16.png",
-      "sizes": "16x16",
-      "type": "image/png"
-    },
-    {
-      "src": "/favicon-32x32.png",
-      "sizes": "32x32",
-      "type": "image/png"
-    },
-    {
-      "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png"
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
-} 
+}

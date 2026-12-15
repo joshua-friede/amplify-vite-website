@@ -1,109 +1,495 @@
-import './App.css';
-import { Helmet } from 'react-helmet-async';
+import { useCallback, useEffect, useRef, useState } from "react";
+import "./App.css";
+import { InteractiveField } from "./components/InteractiveField";
+import {
+  formatHour,
+  getCurrentSeason,
+  getNextSeason,
+  getSolarTheme,
+  getSolarWindow,
+  SEASON_LABELS,
+  type Season,
+  type Theme,
+} from "./seasons";
+import type { ContactChannel } from "./types";
+
+const EMAIL_ADDRESS = "contact@joshfrie.de";
+
+const CHANNELS: (ContactChannel & { shortcut: string })[] = [
+  {
+    id: "email",
+    label: "Email",
+    handle: EMAIL_ADDRESS,
+    href: `mailto:${EMAIL_ADDRESS}`,
+    shortcut: "E",
+  },
+  {
+    id: "linkedin",
+    label: "LinkedIn",
+    handle: "in/joshua-friede",
+    href: "https://www.linkedin.com/in/joshua-friede",
+    external: true,
+    shortcut: "L",
+  },
+  {
+    id: "github",
+    label: "GitHub",
+    handle: "github.com/joshua-friede",
+    href: "https://github.com/joshua-friede",
+    external: true,
+    shortcut: "G",
+  },
+];
+
+function ChannelIcon({ id }: { id: ContactChannel["id"] }) {
+  switch (id) {
+    case "email":
+      return (
+        <svg
+          className="icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect width="20" height="16" x="2" y="4" rx="2" />
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+        </svg>
+      );
+    case "linkedin":
+      return (
+        <svg
+          className="icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+          <rect width="4" height="12" x="2" y="9" />
+          <circle cx="4" cy="4" r="2" />
+        </svg>
+      );
+    case "github":
+      return (
+        <svg
+          className="icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+          <path d="M9 18c-4.51 2-5-2-7-2" />
+        </svg>
+      );
+  }
+}
+
+function SeasonIcon({ season }: { season: Season }) {
+  switch (season) {
+    case "spring":
+      return (
+        <svg
+          className="control-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="2.25" />
+          <path d="M12 2.5a3.5 3.5 0 0 1 2.8 5.6A3.5 3.5 0 0 1 19 14.2a3.5 3.5 0 0 1-5.6 2.8A3.5 3.5 0 0 1 7.2 19a3.5 3.5 0 0 1-2.2-5.8A3.5 3.5 0 0 1 6.8 6.8 3.5 3.5 0 0 1 12 2.5Z" />
+        </svg>
+      );
+    case "summer":
+      return (
+        <svg
+          className="control-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2.5" />
+          <path d="M12 19.5V22" />
+          <path d="m4.93 4.93 1.77 1.77" />
+          <path d="m17.3 17.3 1.77 1.77" />
+          <path d="M2 12h2.5" />
+          <path d="M19.5 12H22" />
+          <path d="m4.93 19.07 1.77-1.77" />
+          <path d="m17.3 6.7 1.77-1.77" />
+        </svg>
+      );
+    case "autumn":
+      return (
+        <svg
+          className="control-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+        </svg>
+      );
+    case "winter":
+      return (
+        <svg
+          className="control-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 2v20" />
+          <path d="m4.93 4.93 14.14 14.14" />
+          <path d="M2 12h20" />
+          <path d="m19.07 4.93-14.14 14.14" />
+        </svg>
+      );
+  }
+}
+
+function ThemeIcon({ theme }: { theme: "light" | "dark" }) {
+  if (theme === "dark") {
+    return (
+      <svg
+        className="control-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      className="control-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
+
+function ArrowUpRightIcon() {
+  return (
+    <svg
+      className="arrow"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 17 17 7" />
+      <path d="M7 7h10v10" />
+    </svg>
+  );
+}
+
+function CopyIcon({ copied }: { copied: boolean }) {
+  if (copied) {
+    return (
+      <svg
+        className="copy-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      className="copy-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </svg>
+  );
+}
 
 function App() {
+  const [manualTheme, setManualTheme] = useState<Theme | null>(null);
+  const [solarTheme, setSolarTheme] = useState<Theme>(() => getSolarTheme());
+  const [season, setSeason] = useState<Season>(getCurrentSeason);
+  const [copied, setCopied] = useState(false);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  const theme = manualTheme ?? solarTheme;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.season = season;
+  }, [season]);
+
+  // Re-evaluate sunrise/sunset theme every minute while in automatic solar mode
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setSolarTheme(getSolarTheme());
+    }, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setManualTheme((prev) => {
+      const active = prev ?? getSolarTheme();
+      return active === "dark" ? "light" : "dark";
+    });
+  }, []);
+
+  const handleCopyEmail = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(EMAIL_ADDRESS);
+      setCopied(true);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable; mailto link remains directly accessible.
+    }
+  }, []);
+
+  const handleCycleSeason = useCallback(() => {
+    setSeason((prev) => getNextSeason(prev));
+  }, []);
+
+  // Keyboard shortcuts: C = copy email, E = email, L = LinkedIn, G = GitHub, S = cycle season, T = toggle theme
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      switch (e.key.toLowerCase()) {
+        case "c":
+          void handleCopyEmail();
+          break;
+        case "e":
+          window.location.href = `mailto:${EMAIL_ADDRESS}`;
+          break;
+        case "l":
+          window.open(
+            "https://www.linkedin.com/in/joshua-friede",
+            "_blank",
+            "noopener,noreferrer",
+          );
+          break;
+        case "g":
+          window.open(
+            "https://github.com/joshua-friede",
+            "_blank",
+            "noopener,noreferrer",
+          );
+          break;
+        case "s":
+          handleCycleSeason();
+          break;
+        case "t":
+          handleToggleTheme();
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleCopyEmail, handleCycleSeason, handleToggleTheme]);
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    el.style.setProperty("--mx", `${x}px`);
+    el.style.setProperty("--my", `${y}px`);
+
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const rx = (y / rect.height - 0.5) * -4.5;
+      const ry = (x / rect.width - 0.5) * 4.5;
+      el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+      el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+    }
+  };
+
+  const handleCardPointerLeave = () => {
+    const el = cardRef.current;
+    if (!el) return;
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+  };
+
+  const nextSeasonLabel = SEASON_LABELS[getNextSeason(season)];
+  const { sunriseHour, sunsetHour } = getSolarWindow();
+  const themeTooltip =
+    manualTheme === null
+      ? `${theme === "dark" ? "Night" : "Day"} (auto · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
+      : `Switch to ${theme === "dark" ? "light" : "dark"} theme (T)`;
+
   return (
-    <div className="app">
-      <Helmet>
-        <title>Josh Friede - Software Engineer at Indeed</title>
-        <meta name="description" content="Josh Friede is a backend software engineer at Indeed since 2022, specializing in data engineering and API development. Explore my personal website and upcoming blog about value investing." />
-        <meta name="keywords" content="software engineer, backend developer, data engineering, API development, Java, Spring Boot, GraphQL, MongoDB, Kafka, Indeed" />
-        <meta name="author" content="Josh Friede" />
-        
-        
-        {/* Additional SEO */}
-        <link rel="canonical" href="https://joshfrie.de/" />
-        <meta name="robots" content="index, follow" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta charSet="utf-8" />
-      </Helmet>
+    <div className="viewport">
+      <InteractiveField theme={theme} season={season} />
 
-      <header className="header" role="banner">
-        <nav className="nav" role="navigation" aria-label="Main navigation">
-          <div className="nav-brand">
-            <h1 className="nav-title">Josh Friede</h1>
-          </div>
-          <div className="nav-links">
-            <a href="#home" className="nav-link active" aria-current="page">Home</a>
-            <a href="#about" className="nav-link">About</a>
-            <a href="#contact" className="nav-link">Contact</a>
-          </div>
-        </nav>
-      </header>
+      <div className="stage">
+        <main
+          ref={cardRef}
+          className="card"
+          aria-labelledby="name-heading"
+          onPointerMove={handleCardPointerMove}
+          onPointerLeave={handleCardPointerLeave}
+        >
+          <div className="card-spotlight" aria-hidden="true" />
 
-      <main className="main" role="main" id="main-content">
-        <section className="intro" id="home" aria-labelledby="intro-heading">
-          <div className="intro-content">
-            <h2 className="intro-title" id="intro-heading">
-              Hi, I'm <span className="highlight">Josh Friede</span>
-            </h2>
-            <p className="intro-subtitle">
-              Software Engineer at Indeed since 2022
-            </p>
-            <div className="blog-cta">
-              <a href="#about" className="btn btn-blog" aria-describedby="about-description">
-                Learn More About Me
-              </a>
-              <span id="about-description" className="sr-only">
-                Explore my background and upcoming blog about value investing and stock analysis
+          <div className="card-inner">
+            <div className="card-bar">
+              <span className="domain">
+                <span className="pulse-dot" aria-hidden="true" />
+                joshfrie.de
               </span>
+              <div className="bar-controls">
+                <button
+                  type="button"
+                  className="control-btn season-btn"
+                  onClick={handleCycleSeason}
+                  aria-label={`Season: ${SEASON_LABELS[season]}. Switch to ${nextSeasonLabel}`}
+                  title={`${SEASON_LABELS[season]} — click or press S for ${nextSeasonLabel}`}
+                >
+                  <SeasonIcon season={season} />
+                  <span className="season-label">{SEASON_LABELS[season]}</span>
+                </button>
+                <button
+                  type="button"
+                  className="control-btn"
+                  onClick={handleToggleTheme}
+                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                  title={themeTooltip}
+                >
+                  <ThemeIcon theme={theme} />
+                </button>
+              </div>
             </div>
-          </div>
-        </section>
 
-        <section className="about" id="about" aria-labelledby="about-heading">
-          <div className="about-content">
-            <h2 id="about-heading">About Me</h2>
-            <div className="about-grid">
-              <article className="about-text">
-                <p>
-                  I am a backend software engineer (even though my first coding project was a LAMP stack guest messaging board),
-                  but with the power of free-tier agentic AI coding assistants, I am attempting to vibe-code a personal website
-                  using whatever the latest javascript framework is rather than PHP.
-                </p>
-                <p>
-                  I have been working at Indeed since 2022 where I mainly do backend data engineering and API development.
-                </p>
-                <p>
-                  Outside of coding my main hobby is value investing and plan to create a blog about my stocks I analyze.
-                </p>
-              </article>
-              <aside className="skills" aria-labelledby="skills-heading">
-                <h3 id="skills-heading">Technologies I Work With</h3>
-                <div className="skill-tags" role="list" aria-label="Technical skills">
-                  <span className="skill-tag" role="listitem">Java</span>
-                  <span className="skill-tag" role="listitem">Spring Boot</span>
-                  <span className="skill-tag" role="listitem">GraphQL</span>
-                  <span className="skill-tag" role="listitem">MongoDB</span>
-                  <span className="skill-tag" role="listitem">Kafka</span>
-                </div>
-              </aside>
-            </div>
-          </div>
-        </section>
+            <header className="identity">
+              <h1 className="name" id="name-heading">
+                Josh Friede
+              </h1>
+              <p className="role">Software Engineer · Indeed</p>
+            </header>
 
-        <section className="contact" id="contact" aria-labelledby="contact-heading">
-          <div className="contact-content">
-            <h2 id="contact-heading">Let's Connect</h2>
-            <p>Here are my professional social profiles and email (not working yet since AWS Amplify basically forces you to use Route 53 nameservers so I can't use my registrar's email forwarding).</p>
-            <div className="contact-links" role="list" aria-label="Contact methods">
-              <a href="mailto:notworkingyet@joshfrie.de" className="contact-link" role="listitem" aria-label="Send email to Josh Friede">
-                <span aria-hidden="true" role="img">📧</span> Email
-              </a>
-              <a href="https://www.linkedin.com/in/joshua-friede" className="contact-link" target="_blank" rel="noopener noreferrer" role="listitem" aria-label="Visit Josh Friede's LinkedIn profile (opens in new tab)">
-                <span aria-hidden="true" role="img">💼</span> LinkedIn
-              </a>
-              <a href="https://github.com/joshua-friede" className="contact-link" target="_blank" rel="noopener noreferrer" role="listitem" aria-label="Visit Josh Friede's GitHub profile (opens in new tab)">
-                <span aria-hidden="true" role="img">🐙</span> GitHub
-              </a>
-            </div>
-          </div>
-        </section>
-      </main>
+            <nav aria-label="Links">
+              <ul className="links">
+                {CHANNELS.map((channel) => (
+                  <li className="link-item" key={channel.id}>
+                    <a
+                      href={channel.href}
+                      className="link-row"
+                      {...(channel.external
+                        ? { target: "_blank", rel: "noopener noreferrer" }
+                        : {})}
+                      aria-label={
+                        channel.external
+                          ? `${channel.label}: ${channel.handle} (opens in new tab)`
+                          : `${channel.label}: ${channel.handle}`
+                      }
+                    >
+                      <span className="link-left">
+                        <ChannelIcon id={channel.id} />
+                        <span className="link-label">{channel.label}</span>
+                      </span>
+                      <span className="link-right">
+                        <span className="link-handle">{channel.handle}</span>
+                        <kbd className="kbd" aria-hidden="true">
+                          {channel.shortcut}
+                        </kbd>
+                        {channel.external && <ArrowUpRightIcon />}
+                      </span>
+                    </a>
 
-      <footer className="footer" role="contentinfo">
-        <p>&copy; 2025 Joshua Friede. Built with React and AWS Amplify.</p>
-      </footer>
+                    {channel.id === "email" && (
+                      <button
+                        type="button"
+                        className={`copy-btn${copied ? " is-copied" : ""}`}
+                        onClick={handleCopyEmail}
+                        aria-label={
+                          copied ? "Email address copied" : "Copy email address"
+                        }
+                        title={copied ? "Copied" : "Copy email (C)"}
+                      >
+                        <CopyIcon copied={copied} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+        </main>
+
+        <div className="status-toast" role="status" aria-live="polite">
+          {copied ? "Copied contact@joshfrie.de" : ""}
+        </div>
+      </div>
     </div>
   );
 }
