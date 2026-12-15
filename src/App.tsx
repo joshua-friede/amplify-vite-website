@@ -184,7 +184,7 @@ function SeasonIcon({ season }: { season: Season }) {
 }
 
 function ThemeIcon({ theme }: { theme: "light" | "dark" }) {
-  if (theme === "dark") {
+  if (theme === "light") {
     return (
       <svg
         className="control-icon"
@@ -399,8 +399,8 @@ function App() {
   const { sunriseHour, sunsetHour, tzLabel } = getSolarWindow();
   const themeTooltip =
     manualTheme === null
-      ? `${theme === "dark" ? "Night" : "Day"} (${tzLabel} · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
-      : `Switch to ${theme === "dark" ? "light" : "dark"} theme (T)`;
+      ? `${theme === "dark" ? "Night" : "Day"} (Josh's time, ${tzLabel} · sunrise ${formatHour(sunriseHour)}, sunset ${formatHour(sunsetHour)}) — click or press T`
+      : `${theme === "dark" ? "Night" : "Day"} — click or press T to switch to ${theme === "dark" ? "day" : "night"}`;
 
   return (
     <div className="viewport">
@@ -444,7 +444,7 @@ function App() {
                   type="button"
                   className="control-btn icon-only-btn"
                   onClick={handleToggleTheme}
-                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                  aria-label={`Time of day: ${theme === "dark" ? "Night" : "Day"}. Switch to ${theme === "dark" ? "Day" : "Night"}`}
                   title={themeTooltip}
                 >
                   <ThemeIcon theme={theme} />
@@ -456,7 +456,7 @@ function App() {
               <h1 className="name" id="name-heading">
                 Josh Friede
               </h1>
-              <p className="role">Software Engineer · Indeed</p>
+              <p className="role">Software Engineer at Indeed, Inc.</p>
             </header>
 
             <nav aria-label="Links">
