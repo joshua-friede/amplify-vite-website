@@ -168,6 +168,7 @@ export interface BurOakModel {
   baseX: number;
   baseY: number;
   baseW: number;
+  trunkTotalH: number;
 }
 
 function mulberry32(seed: number): () => number {
@@ -386,7 +387,12 @@ function drawBurAcorn(
   ctx.restore();
 }
 
-function drawTaperedBranch(
+/**
+ * Appends a tapered quadratic branch polygon (and rounded joint caps) with
+ * consistent clockwise (+1) screen winding so the entire tree skeleton can be
+ * filled in one seamless nonzero pass with zero overlapping alpha seams.
+ */
+function addTaperedBranchPath(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -396,7 +402,6 @@ function drawTaperedBranch(
   ey: number,
   wStart: number,
   wEnd: number,
-  fill: string,
 ) {
   const steps = 6;
   const leftPts: [number, number][] = [];
@@ -415,17 +420,65 @@ function drawTaperedBranch(
     const ny = tx / mag;
 
     const r = (wStart * (1 - u) + wEnd * u) * 0.5;
-    leftPts.push([px + nx * r, py + ny * r]);
-    rightPts.push([px - nx * r, py - ny * r]);
+    leftPts.push([px - nx * r, py - ny * r]);
+    rightPts.push([px + nx * r, py + ny * r]);
   }
 
-  ctx.fillStyle = fill;
-  ctx.beginPath();
   ctx.moveTo(leftPts[0][0], leftPts[0][1]);
   for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i][0], leftPts[i][1]);
   for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i][0], rightPts[i][1]);
   ctx.closePath();
-  ctx.fill();
+
+  // Clockwise joint caps smooth bends & branch forks inside the unified silhouette
+  const rStart = wStart * 0.49;
+  if (rStart >= 1.2) {
+    ctx.moveTo(x + rStart, y);
+    ctx.arc(x, y, rStart, 0, Math.PI * 2, false);
+  }
+  const rEnd = wEnd * 0.49;
+  if (rEnd >= 1.0) {
+    ctx.moveTo(ex + rEnd, ey);
+    ctx.arc(ex, ey, rEnd, 0, Math.PI * 2, false);
+  }
+}
+
+/** Stroke a sub-range [uStart..1] of a quadratic Bézier (e.g. starting outside the trunk) */
+function strokeQuadSubrange(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  mx: number,
+  my: number,
+  ex: number,
+  ey: number,
+  uStart: number,
+  offsetX0: number,
+  offsetX1: number,
+  offsetY0: number,
+  offsetY1: number,
+) {
+  const steps = 6;
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const u = uStart + (1 - uStart) * f;
+    const inv = 1 - u;
+    const px =
+      inv * inv * x +
+      2 * inv * u * mx +
+      u * u * ex +
+      offsetX0 +
+      (offsetX1 - offsetX0) * u;
+    const py =
+      inv * inv * y +
+      2 * inv * u * my +
+      u * u * ey +
+      offsetY0 +
+      (offsetY1 - offsetY0) * u;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
 }
 
 /**
@@ -643,7 +696,15 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     curW = nextW;
   }
 
-  return { segments, leafAnchors, acornAnchors, baseX, baseY, baseW };
+  return {
+    segments,
+    leafAnchors,
+    acornAnchors,
+    baseX,
+    baseY,
+    baseW,
+    trunkTotalH,
+  };
 }
 
 export function drawBurOak(
@@ -662,6 +723,13 @@ export function drawBurOak(
     ? 0
     : Math.sin(t * 0.85) * 2.2 + (pointerNormX - 0.5) * 8;
 
+  // Continuous height-based sway keeps roots planted and every branch/leaf joint 100% locked
+  const swayAt = (y: number) => {
+    if (sway === 0) return 0;
+    const hFrac = Math.max(0, (tree.baseY - y) / tree.trunkTotalH);
+    return sway * Math.pow(hFrac, 1.35) * 0.45;
+  };
+
   // Quiet atmospheric backdrop layer so the center card stays the focal point
   const layer = isDark ? 0.5 : 0.72;
 
@@ -669,7 +737,7 @@ export function drawBurOak(
   if (season !== "winter") {
     for (let i = 0; i < tree.leafAnchors.length; i += 2) {
       const lf = tree.leafAnchors[i];
-      const sw = sway * ((lf.depth + 1) * 0.18);
+      const sw = swayAt(lf.y);
       const flutter = staticOnly ? 0 : Math.sin(t * 1.35 + lf.phase) * 0.05;
       const leafS = lf.size * (season === "spring" ? 0.78 : 1);
       ctx.save();
@@ -689,40 +757,65 @@ export function drawBurOak(
     }
   }
 
-  // 2. Buttressed root flare
+  // 2. Unified wood silhouette (root flare + trunk + all limbs & twigs filled in ONE nonzero pass
+  //    so semi-transparent branches never show overlapping darker starts inside the trunk)
   ctx.save();
   ctx.fillStyle = pal.bark;
-  ctx.globalAlpha = 0.82 * layer;
+  ctx.globalAlpha = 0.84 * layer;
   ctx.beginPath();
-  ctx.moveTo(tree.baseX - tree.baseW * 0.52, tree.baseY - 48);
-  ctx.quadraticCurveTo(
-    tree.baseX - tree.baseW * 0.65,
-    tree.baseY - 12,
-    tree.baseX - tree.baseW * 1.18,
-    tree.baseY + 4,
-  );
-  ctx.lineTo(tree.baseX + tree.baseW * 1.2, tree.baseY + 4);
+
+  // Buttressed root flare (clockwise winding to match tapered branches)
+  const rootTopSw = swayAt(tree.baseY - 48);
+  ctx.moveTo(tree.baseX + rootTopSw - tree.baseW * 0.52, tree.baseY - 48);
+  ctx.lineTo(tree.baseX + rootTopSw + tree.baseW * 0.52, tree.baseY - 48);
   ctx.quadraticCurveTo(
     tree.baseX + tree.baseW * 0.65,
     tree.baseY - 12,
-    tree.baseX + tree.baseW * 0.52,
+    tree.baseX + tree.baseW * 1.2,
+    tree.baseY + 4,
+  );
+  ctx.lineTo(tree.baseX - tree.baseW * 1.18, tree.baseY + 4);
+  ctx.quadraticCurveTo(
+    tree.baseX - tree.baseW * 0.65,
+    tree.baseY - 12,
+    tree.baseX + rootTopSw - tree.baseW * 0.52,
     tree.baseY - 48,
   );
   ctx.closePath();
-  ctx.fill();
+
+  for (const seg of tree.segments) {
+    const sw0 = swayAt(seg.y);
+    const sw1 = swayAt(seg.my);
+    const sw2 = swayAt(seg.ey);
+    addTaperedBranchPath(
+      ctx,
+      seg.x + sw0,
+      seg.y,
+      seg.mx + sw1,
+      seg.my,
+      seg.ex + sw2,
+      seg.ey,
+      seg.wStart,
+      seg.wEnd,
+    );
+  }
+  ctx.fill("nonzero");
   ctx.restore();
 
-  // 3. Tapered gnarled trunk, central leader, and balanced limbs
+  // 3. Bark highlights & winter snow ridges (starting outside the trunk edge on primary limbs)
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const seg of tree.segments) {
-    const sw0 = seg.isTrunk ? sway * 0.06 : sway * (seg.depth * 0.14);
-    const sw1 = seg.isTrunk ? sway * 0.08 : sway * ((seg.depth + 0.5) * 0.16);
-    const sw2 = seg.isTrunk ? sway * 0.1 : sway * ((seg.depth + 1) * 0.18);
+    const sw0 = swayAt(seg.y);
+    const sw1 = swayAt(seg.my);
+    const sw2 = swayAt(seg.ey);
 
-    ctx.globalAlpha = 0.84 * layer;
-    if (seg.wStart >= 4) {
-      drawTaperedBranch(
+    if (seg.wStart >= 7) {
+      ctx.strokeStyle = pal.barkHighlight;
+      ctx.globalAlpha = 0.24 * layer;
+      ctx.lineWidth = Math.max(1.2, seg.wStart * 0.12);
+      const uStart = seg.isTrunk ? 0 : seg.depth === 1 ? 0.28 : 0.12;
+      strokeQuadSubrange(
         ctx,
         seg.x + sw0,
         seg.y,
@@ -730,35 +823,15 @@ export function drawBurOak(
         seg.my,
         seg.ex + sw2,
         seg.ey,
-        seg.wStart,
-        seg.wEnd,
-        pal.bark,
+        uStart,
+        -seg.wStart * 0.16,
+        -seg.wEnd * 0.12,
+        0,
+        0,
       );
-    } else {
-      ctx.strokeStyle = pal.bark;
-      ctx.lineWidth = (seg.wStart + seg.wEnd) * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(seg.x + sw0, seg.y);
-      ctx.quadraticCurveTo(seg.mx + sw1, seg.my, seg.ex + sw2, seg.ey);
-      ctx.stroke();
     }
 
-    if (seg.wStart >= 7) {
-      ctx.strokeStyle = pal.barkHighlight;
-      ctx.globalAlpha = 0.26 * layer;
-      ctx.lineWidth = Math.max(1.2, seg.wStart * 0.12);
-      ctx.beginPath();
-      ctx.moveTo(seg.x + sw0 - seg.wStart * 0.16, seg.y);
-      ctx.quadraticCurveTo(
-        seg.mx + sw1 - seg.wStart * 0.14,
-        seg.my,
-        seg.ex + sw2 - seg.wEnd * 0.12,
-        seg.ey,
-      );
-      ctx.stroke();
-    }
-
-    // Crisp winter snow resting along upper surface of horizontal limbs
+    // Crisp winter snow resting along upper surface of exposed horizontal limbs
     if (
       season === "winter" &&
       !seg.isTrunk &&
@@ -772,15 +845,21 @@ export function drawBurOak(
         ctx.globalAlpha = (isDark ? 0.62 : 0.78) * layer;
         ctx.lineWidth = Math.max(1.6, seg.wStart * 0.28);
         const lift = seg.wStart * 0.34;
-        ctx.beginPath();
-        ctx.moveTo(seg.x + sw0, seg.y - lift);
-        ctx.quadraticCurveTo(
+        const uStart = seg.depth === 1 ? 0.26 : 0.08;
+        strokeQuadSubrange(
+          ctx,
+          seg.x + sw0,
+          seg.y,
           seg.mx + sw1,
-          seg.my - lift,
+          seg.my,
           seg.ex + sw2,
-          seg.ey - lift * 0.8,
+          seg.ey,
+          uStart,
+          0,
+          0,
+          -lift,
+          -lift * 0.8,
         );
-        ctx.stroke();
       }
     }
   }
@@ -788,7 +867,7 @@ export function drawBurOak(
   // 4. Hanging Bur Oak Acorns
   if (season !== "spring") {
     for (const ac of tree.acornAnchors) {
-      const sw = sway * 0.45;
+      const sw = swayAt(ac.y);
       const swing = staticOnly ? 0 : Math.sin(t * 1.4 + ac.phase) * 0.08;
       const capOnly = season === "winter";
       if (capOnly && !ac.pair) continue;
@@ -821,7 +900,7 @@ export function drawBurOak(
   for (let i = 1; i < tree.leafAnchors.length; i += 2) {
     const lf = tree.leafAnchors[i];
     if (season === "winter" && i % 11 !== 1) continue;
-    const sw = sway * ((lf.depth + 1) * 0.18);
+    const sw = swayAt(lf.y);
     const flutter = staticOnly ? 0 : Math.sin(t * 1.45 + lf.phase) * 0.06;
     const leafS = lf.size * (season === "spring" ? 0.76 : 0.96);
     ctx.save();
