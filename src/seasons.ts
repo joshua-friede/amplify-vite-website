@@ -110,11 +110,27 @@ export function getSolarTheme(date = new Date()): Theme {
     : "dark";
 }
 
-export function formatCentralTime(date = new Date()): string {
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function formatCentralDateTime(date = new Date()): string {
   const clock = getCentralClock(date);
+  const monthName = SHORT_MONTHS[clock.month - 1] ?? "";
   const suffix = clock.hour >= 12 ? "PM" : "AM";
   const hours12 = clock.hour % 12 || 12;
-  return `${hours12}:${String(clock.minute).padStart(2, "0")} ${suffix} ${clock.tzLabel}`;
+  return `${monthName} ${clock.day} · ${hours12}:${String(clock.minute).padStart(2, "0")} ${suffix} ${clock.tzLabel}`;
 }
 
 export function formatHour(decimalHour: number): string {

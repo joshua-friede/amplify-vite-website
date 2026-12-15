@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { InteractiveField } from "./components/InteractiveField";
 import {
-  formatCentralTime,
+  formatCentralDateTime,
   formatHour,
   getCurrentSeason,
   getNextSeason,
@@ -282,7 +282,7 @@ function App() {
   const [manualTheme, setManualTheme] = useState<Theme | null>(null);
   const [solarTheme, setSolarTheme] = useState<Theme>(() => getSolarTheme());
   const [clockLabel, setClockLabel] = useState<string>(() =>
-    formatCentralTime(),
+    formatCentralDateTime(),
   );
   const [season, setSeason] = useState<Season>(getCurrentSeason);
   const [copied, setCopied] = useState(false);
@@ -299,12 +299,12 @@ function App() {
     document.documentElement.dataset.season = season;
   }, [season]);
 
-  // Re-evaluate Central Time clock and sunrise/sunset theme every minute
+  // Re-evaluate Central Time date/clock and sunrise/sunset theme every 30s
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       const now = new Date();
       setSolarTheme(getSolarTheme(now));
-      setClockLabel(formatCentralTime(now));
+      setClockLabel(formatCentralDateTime(now));
     }, 30_000);
     return () => window.clearInterval(intervalId);
   }, []);
@@ -418,9 +418,12 @@ function App() {
 
           <div className="card-inner">
             <div className="card-bar">
-              <span className="domain">
+              <span
+                className="ambient-clock"
+                aria-label={`Central Time: ${clockLabel}`}
+              >
                 <span className="pulse-dot" aria-hidden="true" />
-                joshfrie.de
+                {clockLabel}
               </span>
               <div className="bar-controls">
                 <button
@@ -435,13 +438,12 @@ function App() {
                 </button>
                 <button
                   type="button"
-                  className="control-btn"
+                  className="control-btn icon-only-btn"
                   onClick={handleToggleTheme}
-                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme (currently ${clockLabel})`}
+                  aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
                   title={themeTooltip}
                 >
                   <ThemeIcon theme={theme} />
-                  <span className="season-label">{clockLabel}</span>
                 </button>
               </div>
             </div>
