@@ -336,14 +336,32 @@ body {
 
 .ambient-clock {
   display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  white-space: nowrap;
+}
+
+.ambient-clock-label {
+  font-family: var(--font-sans);
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+
+.ambient-clock-value {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   font-family: var(--font-mono);
   font-size: 0.72rem;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .pulse-dot {

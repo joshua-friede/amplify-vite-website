@@ -130,7 +130,7 @@ export function formatCentralDateTime(date = new Date()): string {
   const monthName = SHORT_MONTHS[clock.month - 1] ?? "";
   const suffix = clock.hour >= 12 ? "PM" : "AM";
   const hours12 = clock.hour % 12 || 12;
-  return `${monthName} ${clock.day} · ${hours12}:${String(clock.minute).padStart(2, "0")} ${suffix} ${clock.tzLabel}`;
+  return `${monthName} ${clock.day} · ${hours12}:${String(clock.minute).padStart(2, "0")} ${suffix}`;
 }
 
 export function formatHour(decimalHour: number): string {
