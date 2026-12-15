@@ -17,7 +17,12 @@
   --text-secondary: #4a5565;
   --text-muted: #6b7688;
   --accent: #2c6cb0;
-  --dot: #4b8fd4;
+  --led-core: #ecfeff;
+  --led: #06b6d4;
+  --led-glow: rgba(6, 182, 212, 0.6);
+  --led-bloom: rgba(6, 182, 212, 0.25);
+  --led-ring-bg: rgba(6, 182, 212, 0.1);
+  --led-ring-border: rgba(6, 182, 212, 0.3);
   --success: #059669;
   --kbd-bg: rgba(15, 23, 42, 0.05);
 
@@ -26,6 +31,15 @@
     "Liberation Mono", "Courier New", monospace;
 
   --transition: 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  --led-core: #f0fdff;
+  --led: #38f2ff;
+  --led-glow: rgba(56, 242, 255, 0.9);
+  --led-bloom: rgba(34, 211, 238, 0.46);
+  --led-ring-bg: rgba(56, 242, 255, 0.11);
+  --led-ring-border: rgba(56, 242, 255, 0.32);
 }
 
 /* ---------- SPRING ---------- */
@@ -47,7 +61,6 @@
   --text-secondary: #43574b;
   --text-muted: #5d7366;
   --accent: #be4d6b;
-  --dot: #469668;
 }
 
 :root[data-season="spring"][data-theme="dark"] {
@@ -67,7 +80,6 @@
   --text-secondary: #a2b8ab;
   --text-muted: #70887b;
   --accent: #f29eb2;
-  --dot: #65c694;
   --success: #65c694;
   --kbd-bg: rgba(164, 204, 182, 0.12);
 }
@@ -91,7 +103,6 @@
   --text-secondary: #46534a;
   --text-muted: #617066;
   --accent: #ad6a08;
-  --dot: #cc8f16;
 }
 
 :root[data-season="summer"][data-theme="dark"] {
@@ -113,7 +124,6 @@
   --text-secondary: #a8b9a6;
   --text-muted: #738874;
   --accent: #f4ce62;
-  --dot: #d9f99d;
   --success: #86efac;
   --kbd-bg: rgba(178, 204, 168, 0.12);
 }
@@ -137,7 +147,6 @@
   --text-secondary: #5c4e44;
   --text-muted: #7a6a5e;
   --accent: #a64626;
-  --dot: #c26d2b;
 }
 
 :root[data-season="autumn"][data-theme="dark"] {
@@ -157,7 +166,6 @@
   --text-secondary: #c4ab99;
   --text-muted: #8c7464;
   --accent: #f59e42;
-  --dot: #f0823e;
   --success: #6ee7b7;
   --kbd-bg: rgba(219, 173, 138, 0.12);
 }
@@ -181,7 +189,6 @@
   --text-secondary: #3f5066;
   --text-muted: #5c6e85;
   --accent: #245fa0;
-  --dot: #4b8dd0;
 }
 
 :root[data-season="winter"][data-theme="dark"] {
@@ -201,7 +208,6 @@
   --text-secondary: #9fb2c9;
   --text-muted: #6b7f98;
   --accent: #93c5fd;
-  --dot: #7dd3fc;
   --success: #6ee7b7;
   --kbd-bg: rgba(168, 196, 230, 0.12);
 }
@@ -337,7 +343,7 @@ body {
 .bar-left {
   display: inline-flex;
   align-items: center;
-  gap: 0.95rem;
+  gap: 1.05rem;
   min-width: 0;
 }
 
@@ -345,32 +351,33 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   flex-shrink: 0;
-  background-color: color-mix(in srgb, var(--dot) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--dot) 24%, transparent);
+  background-color: var(--led-ring-bg);
+  border: 1px solid var(--led-ring-border);
+  box-shadow: 0 0 12px var(--led-bloom);
   transition:
     background-color 280ms ease,
-    border-color 280ms ease;
+    border-color 280ms ease,
+    box-shadow 280ms ease;
 }
 
 .pulse-dot {
-  width: 7px;
-  height: 7px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 50%;
   background: radial-gradient(
-    circle at 35% 32%,
-    color-mix(in srgb, #ffffff 55%, var(--dot)) 0%,
-    var(--dot) 62%,
-    color-mix(in srgb, var(--dot) 78%, #000000) 100%
+    circle at 36% 32%,
+    var(--led-core) 0%,
+    var(--led) 58%,
+    color-mix(in srgb, var(--led) 76%, #022c3a) 100%
   );
   box-shadow:
-    0 0 6px color-mix(in srgb, var(--dot) 75%, transparent),
-    0 0 14px color-mix(in srgb, var(--dot) 38%, transparent);
+    0 0 6px var(--led-glow),
+    0 0 16px var(--led-bloom);
   animation: led-breathe 4.4s ease-in-out infinite;
-  transition: background 280ms ease;
 }
 
 .bar-divider {
@@ -667,14 +674,14 @@ button:focus-visible {
   100% {
     opacity: 1;
     box-shadow:
-      0 0 6px color-mix(in srgb, var(--dot) 80%, transparent),
-      0 0 14px color-mix(in srgb, var(--dot) 40%, transparent);
+      0 0 7px var(--led-glow),
+      0 0 16px var(--led-bloom);
   }
   50% {
-    opacity: 0.76;
+    opacity: 0.78;
     box-shadow:
-      0 0 4px color-mix(in srgb, var(--dot) 55%, transparent),
-      0 0 8px color-mix(in srgb, var(--dot) 20%, transparent);
+      0 0 4px var(--led-glow),
+      0 0 9px var(--led-bloom);
   }
 }
 
