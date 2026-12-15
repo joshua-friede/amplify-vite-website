@@ -142,6 +142,7 @@ interface BranchSegment {
   isTrunk?: boolean;
   parentIdx?: number;
   hasChildren?: boolean;
+  isSideSprout?: boolean;
 }
 
 interface LeafAnchor {
@@ -556,6 +557,7 @@ function strokeQuadSubrange(
 function addBranchSnowDustingPath(
   ctx: CanvasRenderingContext2D,
   seg: BranchSegment,
+  segIdx: number,
   sw0: number,
   sw1: number,
   sw2: number,
@@ -568,13 +570,17 @@ function addBranchSnowDustingPath(
   const x1 = seg.ex + sw2;
   const y1 = seg.ey;
 
-  // Primary limbs emerge cleanly outside the trunk bark; upper branches start right at u = 0 so forks stay seamless
-  const uStart = seg.depth === 1 ? 0.18 : 0;
+  // Limbs emerging from the trunk or sprouting out of a thicker parent limb's midpoint start cleanly outside
+  // the parent bark so snow never cuts through a horizontal bough; end-fork branches start at u = 0
+  const detachedStart =
+    seg.parentIdx === undefined || Boolean(seg.isSideSprout);
+  const uStart = detachedStart ? 0.24 : 0;
   const uEnd = seg.hasChildren ? 1 : 0.96;
   const steps = 8;
 
   const topPts: [number, number][] = [];
   const botPts: [number, number][] = [];
+  let maxThick = 0;
   let joinX = 0;
   let joinY = 0;
   let joinR = 0;
@@ -589,47 +595,53 @@ function addBranchSnowDustingPath(
     const tx = 2 * inv * (mx - x0) + 2 * u * (x1 - mx);
     const ty = 2 * inv * (my - y0) + 2 * u * (y1 - my);
     const mag = Math.hypot(tx, ty) || 1;
-    const nx = -ty / mag;
-    const ny = tx / mag;
 
-    // Pick the exact upper (sky-facing) bark rim regardless of left/right growth direction
-    const upSign = ny > 0 ? -1 : 1;
     const wHere = seg.wStart * (1 - u) + seg.wEnd * u;
-    const r = wHere * 0.48;
-    const ux = px + upSign * nx * r;
-    const uy = py + upSign * ny * r;
 
-    // Smooth slope attenuation so angled branches at forks stay softly dusted without abrupt cutoffs
+    // Snow rests naturally on horizontal & gently-sloping boughs, staying completely off steep upright shoots
     const skyFace = Math.abs(tx) / mag;
-    const slopeFactor = 0.24 + 0.76 * Math.pow(skyFace, 0.75);
+    const slopeFactor = Math.pow(Math.max(0, (skyFace - 0.56) / 0.44), 0.85);
 
-    // Gentle feathering out of the trunk collar and at terminal twig tips; full through branch forks
+    // Gentle feathering out of trunk/mid-limb junctions and at terminal twig tips; full through end-forks
     let endEnv = 1;
-    if (seg.depth === 1 && t < 0.16) {
-      endEnv *= Math.sin((t / 0.16) * Math.PI * 0.5);
+    if (detachedStart && t < 0.24) {
+      endEnv *= Math.sin((t / 0.24) * Math.PI * 0.5);
     }
     if (!seg.hasChildren && t > 0.78) {
       endEnv *= Math.sin(((1 - t) / 0.22) * Math.PI * 0.5);
     }
 
+    // Subtle organic snow undulation along the branch (matching the Red Aronia's natural snow curve, no blobs)
+    const naturalWave =
+      0.82 +
+      0.18 * Math.sin(u * Math.PI * (2.5 + (segIdx % 3) * 0.6) + segIdx * 2.1) +
+      0.08 * Math.cos(u * Math.PI * 4.6 + segIdx * 3.4);
+
     const dustThick =
-      Math.min(4.0, Math.max(1.3, wHere * 0.26)) *
+      Math.min(4.4, Math.max(1.3, wHere * 0.28)) *
       smooth *
       slopeFactor *
+      naturalWave *
       endEnv;
+    if (dustThick > maxThick) maxThick = dustThick;
 
-    topPts.push([ux, uy - dustThick * 0.4]);
-    botPts.push([ux, uy + dustThick * 0.68]);
+    // Pure vertical upper rim (identical to Red Aronia) so meeting fork limbs share the exact same vertex
+    // and never cross horizontally into an X
+    const rimY = py - wHere * (0.44 - smooth * 0.14);
+    topPts.push([px, rimY - dustThick]);
+    botPts.push([px, rimY + dustThick * 0.18]);
 
-    if (i === 0 && seg.depth >= 2 && dustThick > 0.4) {
-      joinX = ux;
-      joinY = uy + dustThick * 0.14;
-      joinR = dustThick * 0.54;
+    if (i === 0 && !detachedStart && dustThick > 0.45) {
+      joinX = px;
+      joinY = rimY - dustThick * 0.41;
+      joinR = dustThick * 0.56;
     }
   }
 
+  if (maxThick < 0.25) return;
+
   // Always emit clockwise (+1 screen winding) so all limbs fuse cleanly in one nonzero fill pass
-  if (topPts[steps][0] >= topPts[0][0]) {
+  if (x1 >= x0) {
     ctx.moveTo(topPts[0][0], topPts[0][1]);
     for (let i = 1; i <= steps; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
     for (let i = steps; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
@@ -697,6 +709,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     depth: number,
     maxDepth: number,
     parentIdx?: number,
+    isSideSprout = false,
   ) {
     const wEnd = Math.max(1.4, wStart * 0.7);
     const kink = (rand() - 0.5) * (depth === 1 ? 0.24 : 0.34);
@@ -718,6 +731,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
       depth,
       parentIdx,
       hasChildren: depth < maxDepth,
+      isSideSprout,
     });
 
     if (depth >= 2) {
@@ -783,6 +797,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
         depth + 1,
         maxDepth,
         segIdx,
+        true,
       );
     }
   }
@@ -1028,7 +1043,7 @@ export function drawBurOak(
     }
 
     if (peakSnow > 0.004) {
-      const fadeIn = Math.min(1, peakSnow * 3.2);
+      const fadeIn = Math.min(1, peakSnow * 2.4);
       ctx.save();
       ctx.beginPath();
       for (let segIdx = 0; segIdx < tree.segments.length; segIdx++) {
@@ -1036,10 +1051,12 @@ export function drawBurOak(
         if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
         const limbSnow = Math.max(0, Math.min(1, branchSnow[segIdx] ?? 0));
         if (limbSnow <= 0.004) continue;
-        const smooth = limbSnow * (2 - limbSnow);
+        // Zero-slope smoothstep onset so fresh branches emerge imperceptibly with zero light-up flash
+        const smooth = limbSnow * limbSnow * (3 - 2 * limbSnow);
         addBranchSnowDustingPath(
           ctx,
           seg,
+          segIdx,
           swayAt(seg.y),
           swayAt(seg.my),
           swayAt(seg.ey),

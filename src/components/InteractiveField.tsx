@@ -1535,9 +1535,9 @@ export function InteractiveField({
 
       const calm = calmMotionRef.current;
 
-      // Smoothly ease displayed snow toward real landing-driven targets (zero snapping or flashing)
+      // Smoothly ease displayed snow toward real landing-driven targets (ultra-calm, zero flashing)
       if (activeSeason === "winter" && !staticOnly) {
-        const snowEase = 1 - Math.pow(1 - 0.012, dt);
+        const snowEase = 1 - Math.pow(1 - 0.006, dt);
         snowAccumRef.current +=
           (snowTargetRef.current - snowAccumRef.current) * snowEase;
         aroniaSnowRef.current +=
@@ -1848,12 +1848,12 @@ export function InteractiveField({
           }
 
           if (activeSeason === "winter" && p.meltProgress > 0) {
-            // Softly dissolve in place over ~480ms as the flake settles into a limb or Aronia stem
-            p.vx *= Math.pow(0.8, dt);
-            p.vy *= Math.pow(0.8, dt);
+            // Gently continue drifting while smoothly fading out over ~900ms (no sudden stop-and-flash)
+            p.vx *= Math.pow(0.94, dt);
+            p.vy *= Math.pow(0.92, dt);
             p.x += p.vx * dt;
             p.y += p.vy * dt;
-            p.meltProgress += (dt * 16.667) / 480;
+            p.meltProgress += (dt * 16.667) / 900;
             if (p.meltProgress >= 1) {
               p.meltProgress = 0;
               p.y = -pad;
@@ -1874,14 +1874,20 @@ export function InteractiveField({
                   const seg = oak.segments[sIdx];
                   if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
                   const dx = seg.ex - seg.x;
-                  if (Math.abs(dx) < 2) continue;
+                  const dy = seg.ey - seg.y;
+                  if (Math.abs(dx) <= Math.abs(dy) * 0.68) continue;
 
                   const minX = Math.min(seg.x, seg.ex);
                   const maxX = Math.max(seg.x, seg.ex);
                   if (p.x < minX || p.x > maxX) continue;
 
                   const u = Math.max(0.02, Math.min(0.98, (p.x - seg.x) / dx));
-                  if (seg.depth === 1 && u < 0.18) continue;
+                  if (
+                    (seg.parentIdx === undefined || seg.isSideSprout) &&
+                    u < 0.24
+                  ) {
+                    continue;
+                  }
                   const inv = 1 - u;
                   const segY =
                     inv * inv * seg.y + 2 * inv * u * seg.my + u * u * seg.ey;
@@ -1893,7 +1899,7 @@ export function InteractiveField({
                   ) {
                     const curTgt = bTgt[sIdx] ?? 0;
                     if (curTgt < 1) {
-                      bTgt[sIdx] = Math.min(1, curTgt + 0.22);
+                      bTgt[sIdx] = Math.min(1, curTgt + 0.16);
                       // Gently bleed a touch of dusting across the vertex into connected parent/child limbs
                       if (
                         seg.parentIdx !== undefined &&
@@ -1901,12 +1907,10 @@ export function InteractiveField({
                       ) {
                         bTgt[seg.parentIdx] = Math.min(
                           1,
-                          (bTgt[seg.parentIdx] ?? 0) + 0.1,
+                          (bTgt[seg.parentIdx] ?? 0) + 0.06,
                         );
                       }
                       p.meltProgress = 0.01;
-                      p.vx *= 0.25;
-                      p.vy *= 0.2;
                       caught = true;
                       break;
                     }
@@ -1930,11 +1934,9 @@ export function InteractiveField({
                 ) {
                   aroniaSnowTargetRef.current = Math.min(
                     1,
-                    aroniaSnowTargetRef.current + 0.16,
+                    aroniaSnowTargetRef.current + 0.14,
                   );
                   p.meltProgress = 0.01;
-                  p.vx *= 0.25;
-                  p.vy *= 0.2;
                 }
               }
             }
@@ -2097,7 +2099,9 @@ export function InteractiveField({
                 ? Math.max(0, 1 - (p.y - (surfaceY - 14)) / 16)
                 : 1;
             const meltFade =
-              p.meltProgress > 0 ? Math.max(0, 1 - p.meltProgress) : 1;
+              p.meltProgress > 0
+                ? Math.pow(Math.max(0, 1 - p.meltProgress), 2)
+                : 1;
             const snowAlpha =
               (isDark
                 ? Math.min(0.95, 0.45 + p.depth * 0.45)
