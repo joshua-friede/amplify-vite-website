@@ -109,8 +109,12 @@ function SeasonIcon({ season }: { season: Season }) {
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <circle cx="12" cy="12" r="2.25" />
-          <path d="M12 2.5a3.5 3.5 0 0 1 2.8 5.6A3.5 3.5 0 0 1 19 14.2a3.5 3.5 0 0 1-5.6 2.8A3.5 3.5 0 0 1 7.2 19a3.5 3.5 0 0 1-2.2-5.8A3.5 3.5 0 0 1 6.8 6.8 3.5 3.5 0 0 1 12 2.5Z" />
+          <circle cx="12" cy="12" r="2.5" />
+          <path d="M12 9.5C10.1 8.2 9.6 5.4 10.6 4.1 11.4 3.1 12.6 3.1 13.4 4.1 14.4 5.4 13.9 8.2 12 9.5Z" />
+          <path d="M14.4 11.2C15.1 9 17.6 7.7 19.1 8.3 20.3 8.8 20.7 10 20 11.1 19 12.5 16.2 12.7 14.4 11.2Z" />
+          <path d="M13.5 14C15.8 14 17.8 16 17.6 17.6 17.5 18.9 16.4 19.6 15.2 19.3 13.6 18.8 12.5 16.2 13.5 14Z" />
+          <path d="M10.5 14C11.5 16.2 10.4 18.8 8.8 19.3 7.6 19.6 6.5 18.9 6.4 17.6 6.2 16 8.2 14 10.5 14Z" />
+          <path d="M9.6 11.2C7.8 12.7 5 12.5 4 11.1 3.3 10 3.7 8.8 4.9 8.3 6.4 7.7 8.9 9 9.6 11.2Z" />
         </svg>
       );
     case "summer":
@@ -159,15 +163,20 @@ function SeasonIcon({ season }: { season: Season }) {
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.75"
+          strokeWidth="1.7"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M12 2v20" />
-          <path d="m4.93 4.93 14.14 14.14" />
-          <path d="M2 12h20" />
-          <path d="m19.07 4.93-14.14 14.14" />
+          <path d="M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2" />
+          <path
+            d="M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2"
+            transform="rotate(60 12 12)"
+          />
+          <path
+            d="M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2"
+            transform="rotate(120 12 12)"
+          />
         </svg>
       );
   }

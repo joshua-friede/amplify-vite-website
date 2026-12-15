@@ -1,8 +1,15 @@
 import { useEffect, useRef } from "react";
-import type { Season } from "../seasons";
+import { getLunarPhase, type Season, type Theme } from "../seasons";
+import {
+  buildBurOak,
+  drawBurOak,
+  drawOakLeafShape,
+  drawRedAronia,
+  type BurOakModel,
+} from "./woodlandFlora";
 
 interface InteractiveFieldProps {
-  theme: "light" | "dark";
+  theme: Theme;
   season: Season;
 }
 
@@ -37,93 +44,93 @@ interface SeasonPalette {
   particles: string[];
 }
 
-const PALETTES: Record<Season, Record<"light" | "dark", SeasonPalette>> = {
+const PALETTES: Record<Season, Record<Theme, SeasonPalette>> = {
   spring: {
     light: {
-      contour: "rgba(50, 94, 68, 0.12)",
-      contourAccent: "rgba(190, 77, 107, 0.28)",
-      horizonBack: "rgba(68, 122, 90, 0.14)",
-      horizonFront: "rgba(44, 90, 64, 0.19)",
-      glowInner: "rgba(217, 119, 140, 0.14)",
-      glowMid: "rgba(82, 152, 114, 0.06)",
+      contour: "rgba(50, 94, 68, 0.08)",
+      contourAccent: "rgba(190, 77, 107, 0.2)",
+      horizonBack: "rgba(68, 122, 90, 0.1)",
+      horizonFront: "rgba(44, 90, 64, 0.14)",
+      glowInner: "rgba(217, 119, 140, 0.12)",
+      glowMid: "rgba(82, 152, 114, 0.05)",
       glowOuter: "rgba(220, 232, 224, 0)",
-      particles: ["#d66886", "#e88fa6", "#5a9a70", "#df7e98"],
+      particles: ["#ffffff", "#fce8ee", "#f6cfd9", "#fff7f9"],
     },
     dark: {
-      contour: "rgba(134, 186, 156, 0.085)",
-      contourAccent: "rgba(242, 158, 178, 0.24)",
-      horizonBack: "rgba(32, 62, 48, 0.34)",
-      horizonFront: "rgba(20, 40, 31, 0.48)",
-      glowInner: "rgba(242, 158, 178, 0.12)",
-      glowMid: "rgba(82, 183, 136, 0.05)",
+      contour: "rgba(134, 186, 156, 0.06)",
+      contourAccent: "rgba(242, 158, 178, 0.18)",
+      horizonBack: "rgba(32, 62, 48, 0.28)",
+      horizonFront: "rgba(20, 40, 31, 0.42)",
+      glowInner: "rgba(242, 158, 178, 0.1)",
+      glowMid: "rgba(82, 183, 136, 0.04)",
       glowOuter: "rgba(11, 19, 16, 0)",
-      particles: ["#f4a7bc", "#f8c8d5", "#76c89d", "#e58ba4"],
+      particles: ["#ffffff", "#fae2e9", "#f2c2d0", "#fff5f8"],
     },
   },
   summer: {
     light: {
-      contour: "rgba(54, 96, 62, 0.12)",
-      contourAccent: "rgba(196, 124, 16, 0.28)",
-      horizonBack: "rgba(62, 112, 68, 0.14)",
-      horizonFront: "rgba(40, 82, 48, 0.2)",
-      glowInner: "rgba(234, 168, 46, 0.16)",
-      glowMid: "rgba(67, 148, 92, 0.06)",
+      contour: "rgba(54, 96, 62, 0.08)",
+      contourAccent: "rgba(196, 124, 16, 0.2)",
+      horizonBack: "rgba(62, 112, 68, 0.1)",
+      horizonFront: "rgba(40, 82, 48, 0.14)",
+      glowInner: "rgba(234, 168, 46, 0.13)",
+      glowMid: "rgba(67, 148, 92, 0.05)",
       glowOuter: "rgba(229, 226, 208, 0)",
       particles: ["#c4820c", "#d99e16", "#4d9154", "#b87408"],
     },
     dark: {
-      contour: "rgba(130, 172, 138, 0.075)",
-      contourAccent: "rgba(244, 206, 98, 0.22)",
-      horizonBack: "rgba(24, 48, 34, 0.38)",
-      horizonFront: "rgba(14, 30, 21, 0.56)",
-      glowInner: "rgba(244, 206, 98, 0.11)",
-      glowMid: "rgba(116, 188, 102, 0.045)",
+      contour: "rgba(130, 172, 138, 0.055)",
+      contourAccent: "rgba(244, 206, 98, 0.17)",
+      horizonBack: "rgba(24, 48, 34, 0.32)",
+      horizonFront: "rgba(14, 30, 21, 0.48)",
+      glowInner: "rgba(244, 206, 98, 0.1)",
+      glowMid: "rgba(116, 188, 102, 0.04)",
       glowOuter: "rgba(9, 18, 14, 0)",
       particles: ["#fde047", "#f4d35e", "#d9f99d", "#fbbf24"],
     },
   },
   autumn: {
     light: {
-      contour: "rgba(114, 66, 38, 0.12)",
-      contourAccent: "rgba(186, 74, 32, 0.28)",
-      horizonBack: "rgba(142, 82, 44, 0.14)",
-      horizonFront: "rgba(98, 52, 28, 0.2)",
-      glowInner: "rgba(217, 104, 48, 0.14)",
-      glowMid: "rgba(204, 142, 38, 0.06)",
-      glowOuter: "rgba(231, 218, 208, 0)",
-      particles: ["#bd4a24", "#c97a18", "#942d20", "#cf682c"],
+      contour: "rgba(122, 68, 38, 0.085)",
+      contourAccent: "rgba(186, 78, 36, 0.22)",
+      horizonBack: "rgba(154, 88, 48, 0.12)",
+      horizonFront: "rgba(112, 58, 32, 0.16)",
+      glowInner: "rgba(218, 120, 56, 0.11)",
+      glowMid: "rgba(208, 150, 56, 0.045)",
+      glowOuter: "rgba(245, 239, 231, 0)",
+      particles: ["#b3542e", "#c48034", "#8e3a2b", "#c46e3b"],
     },
     dark: {
-      contour: "rgba(196, 142, 106, 0.08)",
-      contourAccent: "rgba(245, 158, 66, 0.24)",
-      horizonBack: "rgba(64, 34, 20, 0.36)",
-      horizonFront: "rgba(38, 20, 12, 0.52)",
-      glowInner: "rgba(245, 148, 66, 0.12)",
-      glowMid: "rgba(201, 78, 42, 0.05)",
+      contour: "rgba(196, 142, 106, 0.06)",
+      contourAccent: "rgba(245, 158, 66, 0.18)",
+      horizonBack: "rgba(64, 34, 20, 0.3)",
+      horizonFront: "rgba(38, 20, 12, 0.44)",
+      glowInner: "rgba(245, 148, 66, 0.1)",
+      glowMid: "rgba(201, 78, 42, 0.04)",
       glowOuter: "rgba(19, 13, 10, 0)",
       particles: ["#f29940", "#df6b35", "#eab308", "#c84736"],
     },
   },
   winter: {
     light: {
-      contour: "rgba(44, 78, 118, 0.12)",
-      contourAccent: "rgba(38, 102, 174, 0.28)",
-      horizonBack: "rgba(74, 108, 146, 0.14)",
-      horizonFront: "rgba(50, 82, 118, 0.19)",
-      glowInner: "rgba(255, 255, 255, 0.28)",
-      glowMid: "rgba(125, 190, 245, 0.08)",
+      contour: "rgba(44, 78, 118, 0.08)",
+      contourAccent: "rgba(38, 102, 174, 0.2)",
+      horizonBack: "rgba(74, 108, 146, 0.1)",
+      horizonFront: "rgba(50, 82, 118, 0.14)",
+      glowInner: "rgba(255, 255, 255, 0.24)",
+      glowMid: "rgba(125, 190, 245, 0.06)",
       glowOuter: "rgba(207, 220, 233, 0)",
-      particles: ["#ffffff", "#f4f9ff", "#e8f2fc", "#ffffff"],
+      particles: ["#ffffff", "#ffffff", "#fcfdff", "#ffffff"],
     },
     dark: {
-      contour: "rgba(148, 184, 222, 0.075)",
-      contourAccent: "rgba(147, 197, 253, 0.22)",
-      horizonBack: "rgba(24, 42, 68, 0.36)",
-      horizonFront: "rgba(14, 26, 44, 0.54)",
-      glowInner: "rgba(147, 197, 253, 0.11)",
-      glowMid: "rgba(94, 234, 212, 0.04)",
+      contour: "rgba(148, 184, 222, 0.055)",
+      contourAccent: "rgba(147, 197, 253, 0.17)",
+      horizonBack: "rgba(24, 42, 68, 0.3)",
+      horizonFront: "rgba(14, 26, 44, 0.46)",
+      glowInner: "rgba(147, 197, 253, 0.09)",
+      glowMid: "rgba(94, 234, 212, 0.035)",
       glowOuter: "rgba(8, 13, 23, 0)",
-      particles: ["#e6f0fc", "#cbe0fa", "#a5c8f5", "#dce8f7"],
+      particles: ["#ffffff", "#f8fbff", "#f2f7ff", "#ffffff"],
     },
   },
 };
@@ -154,7 +161,6 @@ function createParticles(
     if (season === "winter") {
       p.vx = (Math.random() - 0.35) * 0.35 * depth;
       p.vy = (0.32 + Math.random() * 0.55) * depth;
-      // Foreground crystalline snowflakes vs tiny distant flurries
       p.size =
         p.variant === 0
           ? (4.5 + Math.random() * 4.5) * depth
@@ -163,15 +169,17 @@ function createParticles(
     } else if (season === "autumn") {
       p.vx = (0.22 + Math.random() * 0.4) * depth;
       p.vy = (0.4 + Math.random() * 0.55) * depth;
-      p.size = (9 + Math.random() * 6.5) * depth;
+      p.size = (8.5 + Math.random() * 6) * depth;
     } else if (season === "spring") {
       p.vx = (0.32 + Math.random() * 0.45) * depth;
       p.vy = (0.2 + Math.random() * 0.38) * depth;
-      p.size = (3.8 + Math.random() * 3.8) * depth;
+      p.size = (4.8 + Math.random() * 4.2) * depth;
     } else {
       p.vx = (Math.random() - 0.5) * 0.4;
       p.vy = (Math.random() - 0.5) * 0.4;
       p.size = (1.8 + Math.random() * 2) * depth;
+      // Keep Summer Night fireflies naturally clustered in the lower meadow/understory
+      p.y = height * (0.48 + Math.random() * 0.48);
     }
 
     list.push(p);
@@ -179,7 +187,6 @@ function createParticles(
   return list;
 }
 
-/** Delicate 6-arm branched crystalline snowflake */
 function drawCrystalSnowflake(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -191,8 +198,8 @@ function drawCrystalSnowflake(
   ctx.strokeStyle = color;
   ctx.lineCap = "round";
   ctx.lineWidth = detailed
-    ? Math.max(0.85, size * 0.11)
-    : Math.max(0.75, size * 0.16);
+    ? Math.max(1.05, size * 0.135)
+    : Math.max(0.95, size * 0.19);
 
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -203,7 +210,6 @@ function drawCrystalSnowflake(
     ctx.lineTo(cos * size, sin * size);
 
     if (detailed) {
-      // Two delicate side chevrons on each arm
       const mid = size * 0.58;
       const twig = size * 0.32;
       const mx = cos * mid;
@@ -223,7 +229,7 @@ function drawCrystalSnowflake(
   ctx.stroke();
 }
 
-/** Curved spring woodland blossom petal */
+/** Slightly slendered native Crabapple / Apple (Malus ioensis) cupped white & blush petal */
 function drawPetal(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -233,205 +239,181 @@ function drawPetal(
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(0, -size);
+  ctx.moveTo(0, 1.08 * size);
   ctx.bezierCurveTo(
-    size * 0.85,
-    -size * 0.45,
-    size * 0.65,
-    size * 0.65,
+    -0.66 * size,
+    0.7 * size,
+    -0.82 * size,
+    -0.36 * size,
+    -0.36 * size,
+    -0.96 * size,
+  );
+  ctx.quadraticCurveTo(-0.12 * size, -1.14 * size, 0, -0.96 * size);
+  ctx.quadraticCurveTo(0.12 * size, -1.14 * size, 0.36 * size, -0.96 * size);
+  ctx.bezierCurveTo(
+    0.82 * size,
+    -0.36 * size,
+    0.66 * size,
+    0.7 * size,
     0,
-    size,
+    1.08 * size,
   );
-  ctx.bezierCurveTo(
-    -size * 0.65,
-    size * 0.65,
-    -size * 0.85,
-    -size * 0.45,
-    0,
-    -size,
-  );
-  ctx.fill();
-}
-
-/** Iconic White Oak (Quercus alba) leaf silhouette with deep rounded lobes, stem, and veins */
-function drawOakLeaf(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  color: string,
-  alpha: number,
-  isDark: boolean,
-) {
-  const s = size;
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-
-  ctx.beginPath();
-  // Terminal rounded lobe (top)
-  ctx.moveTo(0, -1.32 * s);
-  ctx.bezierCurveTo(
-    0.24 * s,
-    -1.32 * s,
-    0.28 * s,
-    -1.06 * s,
-    0.18 * s,
-    -0.92 * s,
-  );
-  // Sinus 1 -> Upper right lobe
-  ctx.bezierCurveTo(
-    0.38 * s,
-    -1.02 * s,
-    0.68 * s,
-    -0.96 * s,
-    0.72 * s,
-    -0.72 * s,
-  );
-  ctx.bezierCurveTo(
-    0.75 * s,
-    -0.52 * s,
-    0.44 * s,
-    -0.52 * s,
-    0.24 * s,
-    -0.44 * s,
-  );
-  // Sinus 2 -> Broadest middle right lobe
-  ctx.bezierCurveTo(
-    0.56 * s,
-    -0.44 * s,
-    0.92 * s,
-    -0.34 * s,
-    0.9 * s,
-    -0.06 * s,
-  );
-  ctx.bezierCurveTo(0.88 * s, 0.14 * s, 0.5 * s, 0.06 * s, 0.26 * s, 0.12 * s);
-  // Sinus 3 -> Lower-middle right lobe
-  ctx.bezierCurveTo(0.54 * s, 0.16 * s, 0.74 * s, 0.28 * s, 0.68 * s, 0.48 * s);
-  ctx.bezierCurveTo(0.62 * s, 0.64 * s, 0.36 * s, 0.52 * s, 0.2 * s, 0.56 * s);
-  // Sinus 4 -> Small basal right lobe tapering to stem
-  ctx.bezierCurveTo(0.38 * s, 0.64 * s, 0.42 * s, 0.8 * s, 0.28 * s, 0.88 * s);
-  ctx.bezierCurveTo(0.16 * s, 0.94 * s, 0.08 * s, 0.98 * s, 0, 1.04 * s);
-
-  // Mirror cleanly up the left side
-  ctx.bezierCurveTo(
-    -0.08 * s,
-    0.98 * s,
-    -0.16 * s,
-    0.94 * s,
-    -0.28 * s,
-    0.88 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.42 * s,
-    0.8 * s,
-    -0.38 * s,
-    0.64 * s,
-    -0.2 * s,
-    0.56 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.36 * s,
-    0.52 * s,
-    -0.62 * s,
-    0.64 * s,
-    -0.68 * s,
-    0.48 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.74 * s,
-    0.28 * s,
-    -0.54 * s,
-    0.16 * s,
-    -0.26 * s,
-    0.12 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.5 * s,
-    0.06 * s,
-    -0.88 * s,
-    0.14 * s,
-    -0.9 * s,
-    -0.06 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.92 * s,
-    -0.34 * s,
-    -0.56 * s,
-    -0.44 * s,
-    -0.24 * s,
-    -0.44 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.44 * s,
-    -0.52 * s,
-    -0.75 * s,
-    -0.52 * s,
-    -0.72 * s,
-    -0.72 * s,
-  );
-  ctx.bezierCurveTo(
-    -0.68 * s,
-    -0.96 * s,
-    -0.38 * s,
-    -1.02 * s,
-    -0.18 * s,
-    -0.92 * s,
-  );
-  ctx.bezierCurveTo(-0.28 * s, -1.06 * s, -0.24 * s, -1.32 * s, 0, -1.32 * s);
   ctx.closePath();
   ctx.fill();
 
-  // Petiole stem
-  ctx.strokeStyle = color;
-  ctx.lineCap = "round";
-  ctx.lineWidth = Math.max(0.85, s * 0.09);
-  ctx.beginPath();
-  ctx.moveTo(0, 0.98 * s);
-  ctx.quadraticCurveTo(0.06 * s, 1.24 * s, 0.12 * s, 1.44 * s);
-  ctx.stroke();
-
-  // Subtle central midrib & primary lateral veins
-  ctx.globalAlpha = alpha * 0.35;
-  ctx.strokeStyle = isDark ? "#1a0f0a" : "#fff8f0";
-  ctx.lineWidth = Math.max(0.6, s * 0.065);
-  ctx.beginPath();
-  ctx.moveTo(0, 0.95 * s);
-  ctx.lineTo(0, -1.08 * s);
-  ctx.moveTo(0, -0.5 * s);
-  ctx.lineTo(0.54 * s, -0.72 * s);
-  ctx.moveTo(0, 0.05 * s);
-  ctx.lineTo(0.72 * s, -0.12 * s);
-  ctx.moveTo(0, 0.48 * s);
-  ctx.lineTo(0.52 * s, 0.38 * s);
-  ctx.moveTo(0, -0.5 * s);
-  ctx.lineTo(-0.54 * s, -0.72 * s);
-  ctx.moveTo(0, 0.05 * s);
-  ctx.lineTo(-0.72 * s, -0.12 * s);
-  ctx.moveTo(0, 0.48 * s);
-  ctx.lineTo(-0.52 * s, 0.38 * s);
+  ctx.globalAlpha = alpha * 0.36;
+  ctx.strokeStyle = "#d97b96";
+  ctx.lineWidth = Math.max(0.65, size * 0.085);
   ctx.stroke();
 }
 
-/** Photinus pyralis firefly with natural flash-and-pause pulse */
+/** Delicate Midwest milkweed / dandelion seed fluff (pappus) drifting on summer breezes */
+function drawSeedFluff(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  alpha: number,
+) {
+  const s = size * 1.9;
+  // Tiny warm seed achene at base
+  ctx.globalAlpha = alpha * 0.85;
+  ctx.fillStyle = "#7a5e42";
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.65, s * 0.14, s * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fine stalk connecting seed to pappus crown
+  ctx.strokeStyle = "rgba(122, 94, 66, 0.55)";
+  ctx.lineWidth = Math.max(0.65, s * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.35);
+  ctx.lineTo(0, -s * 0.15);
+  ctx.stroke();
+
+  // Silky white radiating pappus filaments (parachute tuft)
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(0.75, s * 0.09);
+  const rays = 7;
+  for (let i = 0; i < rays; i++) {
+    const frac = i / (rays - 1) - 0.5; // -0.5 .. 0.5
+    const angle = -Math.PI / 2 + frac * 1.65;
+    const len = s * (0.95 - Math.abs(frac) * 0.25);
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.15);
+    ctx.quadraticCurveTo(
+      Math.cos(angle) * len * 0.55,
+      -s * 0.15 + Math.sin(angle) * len * 0.72,
+      Math.cos(angle) * len,
+      -s * 0.15 + Math.sin(angle) * len,
+    );
+    ctx.stroke();
+  }
+
+  // Subtle soft airy halo around the white tuft
+  ctx.globalAlpha = alpha * 0.32;
+  const g = ctx.createRadialGradient(0, -s * 0.55, 0, 0, -s * 0.55, s * 1.05);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.55, s * 1.05, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Warm, unhurried magical summer twilight firefly glow */
 function drawFirefly(
   ctx: CanvasRenderingContext2D,
   size: number,
-  color: string,
-  blink: number,
-  isDark: boolean,
+  flash: number,
 ) {
-  const radius = size * (isDark ? 4.8 : 3.2) * (0.55 + blink * 0.65);
+  if (flash < 0.01) return;
+
+  // Soft, expansive warm honey-gold / amber-chartreuse twilight bloom
+  const radius = size * 8.2 * (0.65 + flash * 0.55);
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-  g.addColorStop(0, color);
-  g.addColorStop(0.28, color);
-  g.addColorStop(1, "rgba(244, 206, 98, 0)");
-  ctx.globalAlpha = (isDark ? 0.14 : 0.12) + blink * (isDark ? 0.78 : 0.48);
+  g.addColorStop(0, "rgba(255, 246, 196, 0.92)");
+  g.addColorStop(0.18, "rgba(245, 224, 112, 0.62)");
+  g.addColorStop(0.46, "rgba(218, 204, 78, 0.2)");
+  g.addColorStop(1, "rgba(196, 198, 68, 0)");
+  ctx.globalAlpha = flash * 0.86;
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
+
+  // Gentle warm glowing core
+  ctx.globalAlpha = flash * 0.92;
+  ctx.fillStyle = "#fff9d6";
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(1.25, size * 0.52), 0, Math.PI * 2);
+  ctx.fill();
 }
 
-/** Subtle flowing topographic / wind contour ribbons that bend around the cursor */
-function drawFlowingContours(
+interface DepthPlaneSpec {
+  yFractions: number[];
+  freqA: number;
+  freqB: number;
+  ampA: number;
+  ampB: number;
+  speed: number;
+  lineWidth: number;
+  alphaScale: number;
+  parallax: number;
+  cursorRadius: number;
+  cursorPush: number;
+  ripplePush: number;
+}
+
+const DEPTH_PLANES: Record<"far" | "mid" | "near", DepthPlaneSpec> = {
+  // Distant upper-sky / horizon currents: closer spacing, finer strokes, gentler curves, slower drift
+  far: {
+    yFractions: [0.1, 0.17, 0.25, 0.34],
+    freqA: 0.0052,
+    freqB: 0.011,
+    ampA: 9,
+    ampB: 4,
+    speed: 0.00022,
+    lineWidth: 0.8,
+    alphaScale: 0.62,
+    parallax: 4,
+    cursorRadius: 140,
+    cursorPush: 10,
+    ripplePush: 7,
+  },
+  // Midground currents weaving through the Bur Oak canopy: medium spacing & balanced organic sweep
+  mid: {
+    yFractions: [0.43, 0.56, 0.69],
+    freqA: 0.0033,
+    freqB: 0.0072,
+    ampA: 20,
+    ampB: 9,
+    speed: 0.00038,
+    lineWidth: 1.0,
+    alphaScale: 0.9,
+    parallax: 11,
+    cursorRadius: 200,
+    cursorPush: 22,
+    ripplePush: 13,
+  },
+  // Foreground breeze ribbons across the lower plane: wide spacing, broad sweeping curves, stronger parallax
+  near: {
+    yFractions: [0.8, 0.92],
+    freqA: 0.0021,
+    freqB: 0.0046,
+    ampA: 30,
+    ampB: 13,
+    speed: 0.00056,
+    lineWidth: 1.25,
+    alphaScale: 1.05,
+    parallax: 20,
+    cursorRadius: 245,
+    cursorPush: 32,
+    ripplePush: 18,
+  },
+};
+
+function drawDepthContours(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
@@ -440,39 +422,47 @@ function drawFlowingContours(
   pointer: { x: number; y: number; active: boolean },
   ripples: Ripple[],
   palette: SeasonPalette,
+  plane: "far" | "mid" | "near",
 ) {
-  const lineCount = Math.max(8, Math.min(14, Math.floor(height / 76)));
-  const stepX = 28;
-  const t = staticOnly ? 0 : now * 0.00038;
+  const spec = DEPTH_PLANES[plane];
+  const stepX = 26;
+  const t = staticOnly ? 0 : now * spec.speed;
+  const parallaxShift = staticOnly
+    ? 0
+    : (pointer.x / (width || 1) - 0.5) * spec.parallax;
 
-  ctx.lineWidth = 1;
+  ctx.save();
+  ctx.lineWidth = spec.lineWidth;
   ctx.lineCap = "round";
 
-  for (let i = 0; i < lineCount; i++) {
-    const ratio = (i + 0.5) / lineCount;
-    const baseY = height * (0.06 + ratio * 0.88);
-    const phase = i * 0.85;
+  for (let i = 0; i < spec.yFractions.length; i++) {
+    const baseY = height * spec.yFractions[i];
+    const phase =
+      i * 1.35 + (plane === "mid" ? 2.1 : plane === "near" ? 4.2 : 0);
 
-    // Subtle accent tint for lines passing close to the cursor
     const nearCursor =
-      pointer.active && !staticOnly && Math.abs(pointer.y - baseY) < 130;
+      pointer.active &&
+      !staticOnly &&
+      Math.abs(pointer.y - baseY) < spec.cursorRadius * 0.72;
     ctx.strokeStyle = nearCursor ? palette.contourAccent : palette.contour;
+    ctx.globalAlpha = spec.alphaScale;
 
     ctx.beginPath();
     for (let x = -stepX; x <= width + stepX; x += stepX) {
+      const sx = x + parallaxShift;
       let y =
         baseY +
-        Math.sin(x * 0.0032 + t + phase) * 20 +
-        Math.cos(x * 0.0072 - t * 0.7 + phase * 1.4) * 9;
+        Math.sin(sx * spec.freqA + t + phase) * spec.ampA +
+        Math.cos(sx * spec.freqB - t * 0.72 + phase * 1.4) * spec.ampB;
 
       if (pointer.active && !staticOnly) {
         const dx = x - pointer.x;
         const dy = y - pointer.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 210 && dist > 1) {
-          const norm = 1 - dist / 210;
+        if (dist < spec.cursorRadius && dist > 1) {
+          const norm = 1 - dist / spec.cursorRadius;
           const eased = norm * norm * (3 - 2 * norm);
-          y += (dy / dist) * eased * 24;
+          y += (dy / dist) * eased * spec.cursorPush;
         }
       }
 
@@ -486,7 +476,7 @@ function drawFlowingContours(
             const fade = Math.max(0, 1 - age / 1.5);
             const wave =
               Math.cos(((dist - radius) / 54) * Math.PI * 0.5) * fade;
-            y += ((y - ripple.y) / dist) * wave * 14;
+            y += ((y - ripple.y) / dist) * wave * spec.ripplePush;
           }
         }
       }
@@ -499,9 +489,378 @@ function drawFlowingContours(
     }
     ctx.stroke();
   }
+  ctx.restore();
 }
 
-/** Soft layered woodland treeline horizon along the very bottom edge */
+let cachedMoonKey = "";
+let cachedMoonCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Generates a semi-realistic near-side Moon texture once on a 128×128 offscreen canvas:
+ * real feathered lunar maria basins, subtle regolith grain, Tycho & Copernicus highlights,
+ * spherical limb shading, and the exact live astronomical phase terminator.
+ */
+function getMoonSprite(
+  season: Season,
+  phase: number,
+  illumination: number,
+): HTMLCanvasElement {
+  // Bucket phase to 0.002 (~1.4h) so we only regenerate when phase/season meaningfully changes
+  const phaseBucket = Math.round(phase * 500);
+  const key = `${season}:${phaseBucket}`;
+  if (cachedMoonCanvas && cachedMoonKey === key) return cachedMoonCanvas;
+
+  const size = 128;
+  const half = size / 2;
+  const r = 56;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const mctx = c.getContext("2d");
+  if (!mctx) return c;
+
+  const isWarm = season === "autumn";
+
+  // 1. Base spherical lunar regolith (subtle highlands brightness + limb falloff)
+  mctx.save();
+  mctx.beginPath();
+  mctx.arc(half, half, r, 0, Math.PI * 2);
+  mctx.clip();
+
+  const baseGrad = mctx.createRadialGradient(
+    half - r * 0.14,
+    half - r * 0.14,
+    r * 0.1,
+    half,
+    half,
+    r * 1.05,
+  );
+  if (isWarm) {
+    baseGrad.addColorStop(0, "#fdf6e7");
+    baseGrad.addColorStop(0.68, "#e6d8be");
+    baseGrad.addColorStop(1, "#bfa989");
+  } else {
+    baseGrad.addColorStop(0, "#f5f8fc");
+    baseGrad.addColorStop(0.68, "#d8e1ec");
+    baseGrad.addColorStop(1, "#aab8c9");
+  }
+  mctx.fillStyle = baseGrad;
+  mctx.fillRect(0, 0, size, size);
+
+  // 2. Feathered real near-side lunar maria (soft radial basins — no hard cartoon ovals!)
+  const mariaColor = isWarm ? "86, 70, 52" : "74, 88, 106";
+  // [nx, ny, radius, strength] in normalized moon coords (-1..1, north = -y, east = +x)
+  const basins: [number, number, number, number][] = [
+    // Oceanus Procellarum (broad western dark expanse)
+    [-0.56, -0.04, 0.42, 0.34],
+    [-0.48, 0.24, 0.32, 0.26],
+    [-0.36, -0.42, 0.26, 0.24],
+    // Mare Imbrium (large prominent northern-west basin)
+    [-0.24, -0.32, 0.36, 0.4],
+    [-0.14, -0.18, 0.22, 0.24],
+    // Mare Frigoris (thin far-north strip)
+    [-0.08, -0.68, 0.28, 0.22],
+    // Mare Serenitatis (upper-right round sea)
+    [0.18, -0.3, 0.26, 0.36],
+    // Mare Tranquillitatis (middle-right iconic dark basin)
+    [0.36, -0.04, 0.3, 0.42],
+    [0.24, 0.08, 0.2, 0.26],
+    // Mare Fecunditatis & Mare Nectaris (lower-right)
+    [0.54, 0.16, 0.24, 0.32],
+    [0.34, 0.28, 0.18, 0.28],
+    // Mare Crisium (distinct isolated eastern oval)
+    [0.64, -0.18, 0.17, 0.42],
+    // Mare Nubium & Mare Humorum (south-west)
+    [-0.22, 0.34, 0.26, 0.3],
+    [-0.46, 0.4, 0.18, 0.28],
+  ];
+
+  for (const [bx, by, br, strength] of basins) {
+    const px = half + bx * r;
+    const py = half + by * r;
+    const pr = br * r;
+    const g = mctx.createRadialGradient(px, py, pr * 0.12, px, py, pr);
+    g.addColorStop(0, `rgba(${mariaColor}, ${strength})`);
+    g.addColorStop(0.6, `rgba(${mariaColor}, ${(strength * 0.55).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${mariaColor}, 0)`);
+    mctx.fillStyle = g;
+    mctx.beginPath();
+    mctx.arc(px, py, pr, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  // 3. Subtle bright highland craters (Tycho in south + Copernicus near center-west)
+  const tychoX = half - 0.12 * r;
+  const tychoY = half + 0.62 * r;
+  mctx.strokeStyle = isWarm
+    ? "rgba(255, 248, 232, 0.2)"
+    : "rgba(255, 255, 255, 0.22)";
+  mctx.lineWidth = 1.1;
+  for (let a = 0; a < 7; a++) {
+    const ang = -2.4 + a * 0.48;
+    const len = r * (0.28 + (a % 3) * 0.14);
+    mctx.beginPath();
+    mctx.moveTo(tychoX, tychoY);
+    mctx.lineTo(tychoX + Math.cos(ang) * len, tychoY + Math.sin(ang) * len);
+    mctx.stroke();
+  }
+  const brightCraters: [number, number, number][] = [
+    [-0.12, 0.62, 0.075], // Tycho
+    [-0.24, 0.02, 0.08], // Copernicus
+    [-0.48, -0.08, 0.055], // Kepler
+    [0.12, -0.02, 0.05],
+  ];
+  for (const [kx, ky, kr] of brightCraters) {
+    const px = half + kx * r;
+    const py = half + ky * r;
+    const cg = mctx.createRadialGradient(px, py, 0, px, py, kr * r * 1.9);
+    cg.addColorStop(0, "rgba(255, 255, 255, 0.45)");
+    cg.addColorStop(0.5, "rgba(255, 255, 255, 0.14)");
+    cg.addColorStop(1, "rgba(255, 255, 255, 0)");
+    mctx.fillStyle = cg;
+    mctx.beginPath();
+    mctx.arc(px, py, kr * r * 1.9, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  // 4. Fine deterministic regolith micro-texture speckles
+  for (let i = 0; i < 110; i++) {
+    const u = (((Math.sin(i * 91.7 + 13.3) * 43758.5453) % 1) + 1) % 1;
+    const v = (((Math.sin(i * 213.1 + 47.9) * 43758.5453) % 1) + 1) % 1;
+    const angle = u * Math.PI * 2;
+    const dist = Math.sqrt(v) * r * 0.94;
+    const sx = half + Math.cos(angle) * dist;
+    const sy = half + Math.sin(angle) * dist;
+    mctx.fillStyle =
+      i % 2 === 0 ? `rgba(${mariaColor}, 0.16)` : "rgba(255, 255, 255, 0.14)";
+    mctx.beginPath();
+    mctx.arc(sx, sy, 0.8 + (i % 3) * 0.55, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  // 5. Realistic softly feathered lunar phase shadow (waxing lit right, waning lit left)
+  if (illumination < 0.995) {
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = size;
+    shadowCanvas.height = size;
+    const sctx = shadowCanvas.getContext("2d");
+    if (sctx) {
+      const waxing = phase <= 0.5;
+      const cosP = Math.cos(2 * Math.PI * phase);
+      const rx = Math.max(0.01, r * Math.abs(cosP));
+
+      // Fill shadow mask everywhere except the illuminated phase
+      sctx.fillStyle = "rgba(6, 10, 18, 0.92)";
+      sctx.fillRect(0, 0, size, size);
+
+      if (illumination > 0.008) {
+        sctx.globalCompositeOperation = "destination-out";
+        sctx.filter = "blur(3.2px)";
+        sctx.fillStyle = "#000000";
+        sctx.beginPath();
+        if (waxing) {
+          sctx.arc(half, half, r + 3, -Math.PI / 2, Math.PI / 2, false);
+          sctx.ellipse(
+            half,
+            half,
+            rx,
+            r + 3,
+            0,
+            Math.PI / 2,
+            -Math.PI / 2,
+            cosP > 0,
+          );
+        } else {
+          sctx.arc(half, half, r + 3, -Math.PI / 2, Math.PI / 2, true);
+          sctx.ellipse(
+            half,
+            half,
+            rx,
+            r + 3,
+            0,
+            Math.PI / 2,
+            -Math.PI / 2,
+            cosP < 0,
+          );
+        }
+        sctx.closePath();
+        sctx.fill();
+      }
+      mctx.drawImage(shadowCanvas, 0, 0);
+    }
+  }
+
+  mctx.restore();
+
+  cachedMoonCanvas = c;
+  cachedMoonKey = key;
+  return c;
+}
+
+/** Subtle celestial layer: Sun + wispy clouds (Day) or real-phase Moon + quiet stars (Night) */
+function drawSkyCelestials(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  season: Season,
+  theme: Theme,
+  now: number,
+  staticOnly: boolean,
+  pointerNormX: number,
+) {
+  const isDark = theme === "dark";
+  const t = staticOnly ? 0 : now * 0.001;
+  const parallax = staticOnly ? 0 : (pointerNormX - 0.5) * -6;
+
+  // Position cleanly in upper-right sky to balance the Bur Oak on the left
+  const cx = width * (width < 640 ? 0.82 : 0.84) + parallax;
+  const cy =
+    height * (season === "summer" ? 0.14 : season === "winter" ? 0.22 : 0.17);
+
+  ctx.save();
+
+  if (isDark) {
+    // 1. Quiet upper-sky pinpoint stars (upper ~50% only so lower meadow stays calm for fireflies)
+    const starCount = 26;
+    for (let i = 0; i < starCount; i++) {
+      // Deterministic pseudo-random sky coordinates
+      const hx = (((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1) + 1) % 1;
+      const hy = (((Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1) + 1) % 1;
+      const sx = hx * width + parallax * 0.35;
+      const sy = hy * height * 0.48 + 10;
+      // Avoid crowding right on top of the moon
+      if (Math.hypot(sx - cx, sy - cy) < 42) continue;
+
+      const twinkle = staticOnly
+        ? 0.7
+        : 0.45 +
+          0.55 * (0.5 + 0.5 * Math.sin(t * (0.6 + (i % 4) * 0.22) + i * 2.1));
+      const r = i % 5 === 0 ? 1.35 : 0.85;
+      ctx.globalAlpha = twinkle * (season === "summer" ? 0.55 : 0.62);
+      ctx.fillStyle = i % 3 === 0 ? "#e8f1ff" : "#fffcf2";
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Real astronomical lunar phase + subtle lunar maria texture & halo scaled to illumination
+    const { phase, illumination } = getLunarPhase();
+    const moonR = width < 640 ? 16 : 22;
+    const haloStrength = 0.35 + illumination * 0.65;
+    const halo = ctx.createRadialGradient(
+      cx,
+      cy,
+      moonR * 0.4,
+      cx,
+      cy,
+      moonR * (4.4 + illumination * 1.6),
+    );
+    const haloTint =
+      season === "autumn"
+        ? `rgba(255, 224, 178, ${(0.15 * haloStrength).toFixed(3)})`
+        : season === "winter"
+          ? `rgba(186, 220, 255, ${(0.16 * haloStrength).toFixed(3)})`
+          : `rgba(226, 240, 255, ${(0.14 * haloStrength).toFixed(3)})`;
+    halo.addColorStop(0, haloTint);
+    halo.addColorStop(
+      0.45,
+      `rgba(210, 230, 255, ${(0.045 * haloStrength).toFixed(3)})`,
+    );
+    halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, moonR * (4.4 + illumination * 1.6), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Render cached semi-realistic real-phase Moon sprite
+    const moonSprite = getMoonSprite(season, phase, illumination);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.2);
+    ctx.globalAlpha = 0.94;
+    const drawSize = moonR * (128 / 56);
+    ctx.drawImage(moonSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    ctx.restore();
+  } else {
+    // 1. Soft luminous seasonal sun
+    const sunR = width < 640 ? 16 : 21;
+    const sunCore =
+      season === "winter"
+        ? "#ffffff"
+        : season === "autumn"
+          ? "#fff3d6"
+          : "#fffbeb";
+    const sunHaloInner =
+      season === "winter"
+        ? "rgba(255, 255, 255, 0.48)"
+        : season === "autumn"
+          ? "rgba(255, 214, 148, 0.36)"
+          : season === "summer"
+            ? "rgba(255, 236, 168, 0.4)"
+            : "rgba(255, 244, 206, 0.36)";
+    const sunHaloMid =
+      season === "autumn"
+        ? "rgba(255, 205, 138, 0.12)"
+        : "rgba(255, 248, 220, 0.12)";
+
+    const halo = ctx.createRadialGradient(
+      cx,
+      cy,
+      sunR * 0.5,
+      cx,
+      cy,
+      sunR * 6.5,
+    );
+    halo.addColorStop(0, sunHaloInner);
+    halo.addColorStop(0.4, sunHaloMid);
+    halo.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sunR * 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = season === "winter" ? 0.72 : 0.88;
+    ctx.fillStyle = sunCore;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Airy, minimalist drifting cloud wisps (very soft, modern layered pills)
+    const clouds = [
+      { baseX: 0.28, y: 0.14, scale: 1.05, speed: 3.2, alpha: 0.34 },
+      { baseX: 0.66, y: 0.24, scale: 0.85, speed: 2.2, alpha: 0.26 },
+      { baseX: 0.46, y: 0.31, scale: 0.7, speed: 1.7, alpha: 0.2 },
+    ];
+
+    for (const c of clouds) {
+      const span = width + 260;
+      const x =
+        ((((c.baseX * width + t * c.speed + parallax * 1.4) % span) + span) %
+          span) -
+        130;
+      const y = height * c.y;
+      const s = c.scale * (width < 640 ? 0.72 : 1);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = season === "winter" ? c.alpha * 0.85 : c.alpha;
+      ctx.fillStyle = season === "autumn" ? "#fff9f2" : "#ffffff";
+
+      // Soft sculpted cloud cluster (flat airy base + gentle puffs)
+      ctx.beginPath();
+      ctx.arc(-28 * s, 4 * s, 16 * s, 0, Math.PI * 2);
+      ctx.arc(-6 * s, -4 * s, 23 * s, 0, Math.PI * 2);
+      ctx.arc(20 * s, 1 * s, 18 * s, 0, Math.PI * 2);
+      ctx.arc(38 * s, 6 * s, 12 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawWoodlandHorizon(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -514,23 +873,21 @@ function drawWoodlandHorizon(
   const parallax = staticOnly ? 0 : (pointerX / (width || 1) - 0.5) * 14;
   const sway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
 
-  // Back ridge
   ctx.fillStyle = palette.horizonBack;
   ctx.beginPath();
   ctx.moveTo(0, height);
   for (let x = 0; x <= width + 40; x += 40) {
     const h =
       height -
-      46 -
-      Math.sin((x + parallax * 0.5) * 0.0045 + 0.6) * 20 -
-      Math.sin((x + parallax * 0.5) * 0.014) * 7;
+      44 -
+      Math.sin((x + parallax * 0.5) * 0.0045 + 0.6) * 18 -
+      Math.sin((x + parallax * 0.5) * 0.014) * 6;
     ctx.lineTo(x, h);
   }
   ctx.lineTo(width, height);
   ctx.closePath();
   ctx.fill();
 
-  // Front soft woodland canopy silhouette
   ctx.fillStyle = palette.horizonFront;
   ctx.beginPath();
   ctx.moveTo(0, height);
@@ -538,10 +895,10 @@ function drawWoodlandHorizon(
     const sx = x + parallax + sway;
     const h =
       height -
-      22 -
-      Math.sin(sx * 0.007 + 2.1) * 12 -
-      Math.cos(sx * 0.023) * 5 -
-      Math.sin(sx * 0.052) * 2.5;
+      20 -
+      Math.sin(sx * 0.007 + 2.1) * 10 -
+      Math.cos(sx * 0.023) * 4.5 -
+      Math.sin(sx * 0.052) * 2;
     ctx.lineTo(x, h);
   }
   ctx.lineTo(width, height);
@@ -551,9 +908,10 @@ function drawWoodlandHorizon(
 
 export function InteractiveField({ theme, season }: InteractiveFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const themeRef = useRef<"light" | "dark">(theme);
+  const themeRef = useRef<Theme>(theme);
   const seasonRef = useRef<Season>(season);
   const particlesRef = useRef<Particle[]>([]);
+  const oakRef = useRef<BurOakModel | null>(null);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -561,7 +919,7 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
 
   useEffect(() => {
     seasonRef.current = season;
-    const count = season === "winter" ? 44 : season === "summer" ? 32 : 28;
+    const count = season === "winter" ? 40 : season === "summer" ? 18 : 24;
     particlesRef.current = createParticles(
       count,
       window.innerWidth,
@@ -606,9 +964,11 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+      oakRef.current = buildBurOak(width, height);
+
       if (particlesRef.current.length === 0) {
         const s = seasonRef.current;
-        const count = s === "winter" ? 44 : s === "summer" ? 32 : 28;
+        const count = s === "winter" ? 40 : s === "summer" ? 18 : 24;
         particlesRef.current = createParticles(count, width, height, s);
       }
     };
@@ -648,9 +1008,10 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
     };
 
     const drawFrame = (now: number, staticOnly: boolean) => {
-      const isDark = themeRef.current === "dark";
+      const activeTheme = themeRef.current;
+      const isDark = activeTheme === "dark";
       const activeSeason = seasonRef.current;
-      const palette = PALETTES[activeSeason][themeRef.current];
+      const palette = PALETTES[activeSeason][activeTheme];
 
       ctx.clearRect(0, 0, width, height);
 
@@ -667,7 +1028,6 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         }
       }
 
-      // Warm seasonal pointer glow
       if (pointer.active && !staticOnly) {
         const glow = ctx.createRadialGradient(
           pointer.x,
@@ -675,7 +1035,7 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
           0,
           pointer.x,
           pointer.y,
-          260,
+          130,
         );
         glow.addColorStop(0, palette.glowInner);
         glow.addColorStop(0.5, palette.glowMid);
@@ -684,8 +1044,22 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         ctx.fillRect(0, 0, width, height);
       }
 
-      // 1. Organic flowing topographic / breeze contours
-      drawFlowingContours(
+      const pointerNormX = pointer.x / (width || 1);
+
+      // 0. Celestial sky layer (Sun + wispy clouds in Day; Crescent Moon + quiet stars in Night)
+      drawSkyCelestials(
+        ctx,
+        width,
+        height,
+        activeSeason,
+        activeTheme,
+        now,
+        staticOnly,
+        pointerNormX,
+      );
+
+      // 1. Far plane: tighter, finer, slower distant currents behind the horizon & Bur Oak
+      drawDepthContours(
         ctx,
         width,
         height,
@@ -694,6 +1068,7 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         pointer,
         ripples,
         palette,
+        "far",
       );
 
       // 2. Subtle layered woodland horizon silhouette
@@ -707,7 +1082,58 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
         palette,
       );
 
-      // 3. Seasonal organic elements
+      // 3. Ancient Bur Oak (midground left)
+      if (oakRef.current) {
+        drawBurOak(
+          ctx,
+          oakRef.current,
+          activeSeason,
+          activeTheme,
+          now,
+          staticOnly,
+          pointerNormX,
+        );
+      }
+
+      // 4. Midground plane: medium-spaced organic curves weaving gently across the Bur Oak
+      drawDepthContours(
+        ctx,
+        width,
+        height,
+        now,
+        staticOnly,
+        pointer,
+        ripples,
+        palette,
+        "mid",
+      );
+
+      // 5. Near plane: wide, sweeping breeze ribbons behind the foreground Red Aronia
+      drawDepthContours(
+        ctx,
+        width,
+        height,
+        now,
+        staticOnly,
+        pointer,
+        ripples,
+        palette,
+        "near",
+      );
+
+      // 6. Red Aronia shrub (true foreground lower-right)
+      drawRedAronia(
+        ctx,
+        width,
+        height,
+        activeSeason,
+        activeTheme,
+        now,
+        staticOnly,
+        pointerNormX,
+      );
+
+      // 4. Drifting seasonal particles (snowflakes / petals / oak leaves / fireflies)
       const particles = particlesRef.current;
       const pad = 32;
 
@@ -716,10 +1142,37 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
           const sway = Math.sin(now * 0.0011 + p.phase);
 
           if (activeSeason === "summer") {
-            p.vx += Math.cos(now * 0.0008 + p.phase) * 0.014;
-            p.vy += Math.sin(now * 0.001 + p.phase * 1.3) * 0.014;
-            p.vx *= 0.985;
-            p.vy *= 0.985;
+            if (isDark) {
+              // Each firefly gets an independent incommensurate period & meandering frequency
+              const period = 6800 + ((p.phase * 1931) % 4300);
+              const offset = p.phase * 4729 + p.depth * 3100;
+              const cyclePos = ((now + offset) % period) / period;
+              const isGlowing = cyclePos < 0.36;
+              const fx = 0.00028 + (p.phase % 0.00034);
+              const fy = 0.00031 + ((p.depth * 0.00041) % 0.00032);
+              p.vx +=
+                Math.cos(now * fx + p.phase * 3.1) * 0.009 +
+                (Math.random() - 0.5) * 0.012;
+              p.vy +=
+                (isGlowing ? -0.005 : 0.001) +
+                Math.sin(now * fy + p.phase * 5.7) * 0.008 +
+                (Math.random() - 0.5) * 0.01;
+              // Gently keep fireflies in the lower ~55% (meadow & lower oak canopy, not high sky)
+              const minFireflyY = height * 0.46;
+              const maxFireflyY = height * 0.96;
+              if (p.y < minFireflyY) p.vy += 0.02;
+              if (p.y > maxFireflyY) p.vy -= 0.02;
+              p.vx *= 0.965;
+              p.vy *= 0.965;
+            } else {
+              // Daytime milkweed / cottonwood seed fluff riding warm summer thermals
+              const targetVx = (0.38 + sway * 0.35) * p.depth;
+              const targetVy =
+                (Math.cos(now * 0.00085 + p.phase) * 0.24 - 0.04) * p.depth;
+              p.vx += (targetVx - p.vx) * 0.025;
+              p.vy += (targetVy - p.vy) * 0.025;
+              p.angle = sway * 0.28;
+            }
           } else if (activeSeason === "winter") {
             const targetVx = sway * 0.4 * p.depth;
             const targetVy = 0.52 * p.depth;
@@ -778,41 +1231,58 @@ export function InteractiveField({ theme, season }: InteractiveFieldProps) {
 
         if (activeSeason === "winter") {
           ctx.rotate(p.angle);
-          if (!isDark) {
-            ctx.shadowColor = "rgba(46, 80, 120, 0.28)";
-            ctx.shadowBlur = 4;
-          }
-          drawCrystalSnowflake(
-            ctx,
-            p.size,
-            color,
-            (isDark ? 0.68 : 0.88) * p.depth,
-            p.variant === 0,
-          );
-          ctx.shadowBlur = 0;
+          const snowAlpha = isDark
+            ? Math.min(0.95, 0.45 + p.depth * 0.45)
+            : Math.min(1, 0.72 + p.depth * 0.28);
+          drawCrystalSnowflake(ctx, p.size, color, snowAlpha, p.variant === 0);
         } else if (activeSeason === "spring") {
           ctx.rotate(p.angle);
           const flutter =
             0.65 + 0.35 * Math.abs(Math.sin(now * 0.002 + p.phase));
           ctx.scale(flutter, 1);
-          drawPetal(ctx, p.size, color, (isDark ? 0.52 : 0.6) * p.depth);
+          const petalAlpha = isDark
+            ? Math.min(0.88, 0.48 + p.depth * 0.35)
+            : Math.min(0.95, 0.62 + p.depth * 0.32);
+          drawPetal(ctx, p.size, color, petalAlpha);
         } else if (activeSeason === "autumn") {
           ctx.rotate(p.angle);
           const flutter =
             0.55 + 0.45 * Math.abs(Math.cos(now * 0.0018 + p.phase));
           ctx.scale(flutter, 1);
-          drawOakLeaf(
+          drawOakLeafShape(
             ctx,
             p.size,
             color,
-            (isDark ? 0.58 : 0.64) * p.depth,
+            (isDark ? 0.62 : 0.68) * p.depth,
             isDark,
+            true,
           );
         } else {
-          // Natural firefly blink: quiet dark pause with warm slow flash
-          const raw = Math.sin(now * 0.0018 + p.phase * 2.5);
-          const blink = Math.pow(Math.max(0, raw), 3);
-          drawFirefly(ctx, p.size, color, blink, isDark);
+          if (isDark) {
+            // Silky swell (~0.95s) -> brief warm hold (~0.45s) -> dreamy fade (~1.3s), unique per firefly
+            const period = 6800 + ((p.phase * 1931) % 4300);
+            const offset = p.phase * 4729 + p.depth * 3100;
+            const cyclePos = staticOnly
+              ? p.phase % 1
+              : ((now + offset) % period) / period;
+            let flash = 0;
+            if (cyclePos < 0.36) {
+              const u = cyclePos / 0.36;
+              if (u < 0.34) {
+                const s = u / 0.34;
+                flash = s * s * (3 - 2 * s);
+              } else if (u < 0.5) {
+                flash = 1;
+              } else {
+                const s = 1 - (u - 0.5) / 0.5;
+                flash = s * s * (3 - 2 * s);
+              }
+            }
+            drawFirefly(ctx, p.size, flash);
+          } else {
+            ctx.rotate(p.angle);
+            drawSeedFluff(ctx, p.size, Math.min(0.92, 0.55 + p.depth * 0.35));
+          }
         }
 
         ctx.restore();
