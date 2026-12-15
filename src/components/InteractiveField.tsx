@@ -325,7 +325,7 @@ function drawSeedFluff(
   ctx.fill();
 }
 
-/** Warm, unhurried magical summer twilight firefly glow */
+/** Magical Midwest firefly: true 562nm luciferin bioluminescence (cold electric gold, zero tungsten amber or muddy olive) */
 function drawFirefly(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -333,25 +333,50 @@ function drawFirefly(
 ) {
   if (flash < 0.01) return;
 
-  // Soft, expansive warm honey-gold / amber-chartreuse twilight bloom
-  const radius = size * 8.2 * (0.65 + flash * 0.55);
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-  g.addColorStop(0, "rgba(255, 246, 196, 0.92)");
-  g.addColorStop(0.18, "rgba(245, 224, 112, 0.62)");
-  g.addColorStop(0.46, "rgba(218, 204, 78, 0.2)");
-  g.addColorStop(1, "rgba(196, 198, 68, 0)");
-  ctx.globalAlpha = flash * 0.86;
-  ctx.fillStyle = g;
+  const prevComposite = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = "lighter";
+
+  // 1. Wide, gossamer-thin bioluminescent twilight haze (pure electric firefly gold, balanced R/G)
+  const outerR = size * 13.5 * (0.76 + flash * 0.44);
+  const outer = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
+  outer.addColorStop(0, "rgba(255, 248, 92, 0.36)");
+  outer.addColorStop(0.18, "rgba(255, 242, 68, 0.21)");
+  outer.addColorStop(0.4, "rgba(250, 232, 44, 0.095)");
+  outer.addColorStop(0.65, "rgba(242, 220, 32, 0.032)");
+  outer.addColorStop(0.86, "rgba(234, 210, 24, 0.008)");
+  outer.addColorStop(1, "rgba(230, 204, 20, 0)");
+  ctx.globalAlpha = flash;
+  ctx.fillStyle = outer;
   ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.arc(0, 0, outerR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Gentle warm glowing core
-  ctx.globalAlpha = flash * 0.92;
-  ctx.fillStyle = "#fff9d6";
+  // 2. Crisp electric bioluminescent inner aura bridging pinpoint spark to haze
+  const midR = size * 3.8 * (0.8 + flash * 0.32);
+  const mid = ctx.createRadialGradient(0, 0, 0, 0, 0, midR);
+  mid.addColorStop(0, "rgba(255, 255, 234, 0.92)");
+  mid.addColorStop(0.28, "rgba(255, 248, 122, 0.56)");
+  mid.addColorStop(0.62, "rgba(252, 236, 58, 0.16)");
+  mid.addColorStop(1, "rgba(245, 224, 38, 0)");
+  ctx.globalAlpha = flash;
+  ctx.fillStyle = mid;
   ctx.beginPath();
-  ctx.arc(0, 0, Math.max(1.25, size * 0.52), 0, Math.PI * 2);
+  ctx.arc(0, 0, midR, 0, Math.PI * 2);
   ctx.fill();
+
+  // 3. Always-tiny piercing cold-white bioluminescent pinpoint (brighter fireflies grow their halo, not their body)
+  const coreR = Math.min(1.65, Math.max(1.15, size * 0.45));
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+  core.addColorStop(0, "rgba(255, 255, 248, 1)");
+  core.addColorStop(0.5, "rgba(255, 252, 192, 0.9)");
+  core.addColorStop(1, "rgba(255, 244, 96, 0)");
+  ctx.globalAlpha = Math.min(1, flash * 1.12);
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalCompositeOperation = prevComposite;
 }
 
 interface DepthPlaneSpec {
@@ -985,7 +1010,7 @@ export function InteractiveField({
 
   useEffect(() => {
     seasonRef.current = season;
-    const count = season === "winter" ? 40 : season === "summer" ? 18 : 24;
+    const count = season === "winter" ? 40 : 24;
     particlesRef.current = createParticles(
       count,
       window.innerWidth,
@@ -1030,7 +1055,7 @@ export function InteractiveField({
 
       if (particlesRef.current.length === 0) {
         const s = seasonRef.current;
-        const count = s === "winter" ? 40 : s === "summer" ? 18 : 24;
+        const count = s === "winter" ? 40 : 24;
         particlesRef.current = createParticles(count, width, height, s);
       }
     };
@@ -1303,17 +1328,17 @@ export function InteractiveField({
           if (activeSeason === "summer") {
             if (isDark) {
               // Each firefly gets an independent incommensurate period & meandering frequency
-              const period = 6800 + ((p.phase * 1931) % 4300);
+              const period = 5200 + ((p.phase * 1931) % 3400);
               const offset = p.phase * 4729 + p.depth * 3100;
               const cyclePos = ((now + offset) % period) / period;
-              const isGlowing = cyclePos < 0.36;
+              const isGlowing = cyclePos < 0.22;
               const fx = 0.00028 + (p.phase % 0.00034);
               const fy = 0.00031 + ((p.depth * 0.00041) % 0.00032);
               p.vx +=
                 Math.cos(now * fx + p.phase * 3.1) * 0.009 +
                 (Math.random() - 0.5) * 0.012;
               p.vy +=
-                (isGlowing ? -0.005 : 0.001) +
+                (isGlowing ? -0.011 : 0.002) +
                 Math.sin(now * fy + p.phase * 5.7) * 0.008 +
                 (Math.random() - 0.5) * 0.01;
               // Gently keep fireflies in the lower ~50% above the raised woodland ground
@@ -1418,22 +1443,22 @@ export function InteractiveField({
           );
         } else {
           if (isDark) {
-            // Silky swell (~0.95s) -> brief warm hold (~0.45s) -> dreamy fade (~1.3s), unique per firefly
-            const period = 6800 + ((p.phase * 1931) % 4300);
+            // Crisp Photinus pyralis flash (~0.28s light-up, brief bright peak, smooth natural fade)
+            const period = 5200 + ((p.phase * 1931) % 3400);
             const offset = p.phase * 4729 + p.depth * 3100;
             const cyclePos = staticOnly
               ? p.phase % 1
               : ((now + offset) % period) / period;
             let flash = 0;
-            if (cyclePos < 0.36) {
-              const u = cyclePos / 0.36;
-              if (u < 0.34) {
-                const s = u / 0.34;
+            if (cyclePos < 0.22) {
+              const u = cyclePos / 0.22;
+              if (u < 0.22) {
+                const s = u / 0.22;
                 flash = s * s * (3 - 2 * s);
-              } else if (u < 0.5) {
+              } else if (u < 0.38) {
                 flash = 1;
               } else {
-                const s = 1 - (u - 0.5) / 0.5;
+                const s = 1 - (u - 0.38) / 0.62;
                 flash = s * s * (3 - 2 * s);
               }
             }
