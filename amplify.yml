@@ -3,7 +3,7 @@ frontend:
   phases:
     preBuild:
       commands:
-        - npm install --no-audit --no-fund --cache .npm --prefer-offline
+        - npm install --no-audit --no-fund --cache .npm
     build:
       commands:
         - npm run build
