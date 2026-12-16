@@ -14,10 +14,10 @@ const SITE_TIMEZONE = "America/Chicago";
 
 export interface ZonedClock {
   year: number;
-  month: number; // 1..12
-  day: number; // 1..31
-  hour: number; // 0..23
-  minute: number; // 0..59
+  month: number; // 1-indexed
+  day: number;
+  hour: number;
+  minute: number;
   isDst: boolean;
   tzLabel: string;
 }
@@ -49,12 +49,8 @@ export function getCentralClock(date = new Date()): ZonedClock {
   };
 }
 
-/**
- * Meteorological Northern Hemisphere seasons in US Central Time:
- * Dec-Feb Winter, Mar-May Spring, Jun-Aug Summer, Sep-Nov Autumn.
- */
 export function getCurrentSeason(date = new Date()): Season {
-  const { month } = getCentralClock(date); // 1 = Jan, 12 = Dec
+  const { month } = getCentralClock(date);
   if (month === 12 || month <= 2) return "winter";
   if (month >= 3 && month <= 5) return "spring";
   if (month >= 6 && month <= 8) return "summer";
@@ -81,10 +77,14 @@ const SHORT_MONTHS = [
   "Dec",
 ];
 
+export function formatClockTime(hours24: number, minutes: number): string {
+  const suffix = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 || 12;
+  return `${hours12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
 export function formatCentralDateTime(date = new Date()): string {
   const clock = getCentralClock(date);
   const monthName = SHORT_MONTHS[clock.month - 1] ?? "";
-  const suffix = clock.hour >= 12 ? "PM" : "AM";
-  const hours12 = clock.hour % 12 || 12;
-  return `${monthName} ${clock.day} · ${hours12}:${String(clock.minute).padStart(2, "0")} ${suffix}`;
+  return `${monthName} ${clock.day} · ${formatClockTime(clock.hour, clock.minute)}`;
 }

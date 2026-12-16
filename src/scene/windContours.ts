@@ -71,7 +71,6 @@ export function drawWindContours(
   width: number,
   height: number,
   now: number,
-  staticOnly: boolean,
   pointer: { x: number; y: number; active: boolean },
   ripples: Ripple[],
   palette: ScenePalette,
@@ -79,10 +78,8 @@ export function drawWindContours(
 ) {
   const spec = DEPTH_PLANES[plane];
   const stepX = 26;
-  const t = staticOnly ? 0 : now * spec.speed;
-  const parallaxShift = staticOnly
-    ? 0
-    : (pointer.x / (width || 1) - 0.5) * spec.parallax;
+  const t = now * spec.speed;
+  const parallaxShift = (pointer.x / (width || 1) - 0.5) * spec.parallax;
 
   ctx.save();
   ctx.lineWidth = spec.lineWidth;
@@ -94,21 +91,20 @@ export function drawWindContours(
       i * 1.35 + (plane === "mid" ? 2.1 : plane === "near" ? 4.2 : 0);
 
     const nearCursor =
-      pointer.active &&
-      !staticOnly &&
-      Math.abs(pointer.y - baseY) < spec.cursorRadius * 0.72;
+      pointer.active && Math.abs(pointer.y - baseY) < spec.cursorRadius * 0.72;
     ctx.strokeStyle = nearCursor ? palette.contourAccent : palette.contour;
     ctx.globalAlpha = spec.alphaScale;
 
     ctx.beginPath();
     for (let x = -stepX; x <= width + stepX; x += stepX) {
+      // Dual-frequency baseline wave + cursor deflection + expanding click ripples
       const sx = x + parallaxShift;
       let y =
         baseY +
         Math.sin(sx * spec.freqA + t + phase) * spec.ampA +
         Math.cos(sx * spec.freqB - t * 0.72 + phase * 1.4) * spec.ampB;
 
-      if (pointer.active && !staticOnly) {
+      if (pointer.active) {
         const dx = x - pointer.x;
         const dy = y - pointer.y;
         const dist = Math.hypot(dx, dy);
@@ -119,7 +115,7 @@ export function drawWindContours(
         }
       }
 
-      if (!staticOnly && ripples.length > 0) {
+      if (ripples.length > 0) {
         for (const ripple of ripples) {
           const age = (now - ripple.born) / 1000;
           const radius = age * 320;

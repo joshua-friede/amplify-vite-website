@@ -1,10 +1,7 @@
 import type { Season, Theme } from "../../seasons";
 import { FLORA_PALETTES, type FloraPalette } from "../palettes";
 
-/**
- * Elliptical Red Aronia leaf pivoting directly from its petiole base at (x, y)
- * and extending outward along `angle` (0 = pointing right along +x, like atan2).
- */
+/** Pivots from petiole base at (x, y), pointing outward along angle (0 = +x). */
 function drawAroniaLeaf(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -20,7 +17,6 @@ function drawAroniaLeaf(
   ctx.translate(x, y);
   ctx.rotate(angle);
 
-  // Short petiole connecting blade cleanly to the woody stem
   const petiole = len * 0.2;
   ctx.globalAlpha = alpha * 0.85;
   ctx.strokeStyle = stemColor;
@@ -31,7 +27,6 @@ function drawAroniaLeaf(
   ctx.lineTo(petiole, 0);
   ctx.stroke();
 
-  // Elliptical pointed Aronia leaf blade extending from petiole to tip
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -41,7 +36,6 @@ function drawAroniaLeaf(
   ctx.closePath();
   ctx.fill();
 
-  // Subtle central midrib vein
   ctx.globalAlpha = alpha * 0.32;
   ctx.strokeStyle = isDark ? "#120d0b" : "#fffcf8";
   ctx.lineWidth = Math.max(0.5, len * 0.04);
@@ -122,7 +116,7 @@ function drawAroniaBerryCluster(
     ctx.arc(ox - 1.0 * scale, oy - 1.1 * scale, 0.95 * scale, 0, Math.PI * 2);
     ctx.fill();
 
-    // Delicate winter snow cap dusting the top of each crimson berry
+    // Snow cap on each berry
     if (snowLevel > 0.01) {
       ctx.globalAlpha = Math.min(0.95, 0.88 * layerAlpha * snowLevel);
       ctx.fillStyle = pal.snow;
@@ -141,7 +135,7 @@ function drawAroniaBerryCluster(
   ctx.restore();
 }
 
-/** Shared Red Aronia anchor & responsive scale (used by rendering, hover hit-testing, and snow catch) */
+/** Shared by rendering, hover hit-testing, and snow catch. */
 export function getRedAroniaBounds(w: number, h: number) {
   const isMobile = w < 720;
   const scale = isMobile
@@ -152,7 +146,36 @@ export function getRedAroniaBounds(w: number, h: number) {
   return { baseX, baseY, scale };
 }
 
-/** Graceful arching Red Aronia (Aronia arbutifolia) in the lower-right foreground */
+function evalCubicBezier(
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number],
+  p3: [number, number],
+  u: number,
+): { x: number; y: number; tx: number; ty: number } {
+  const inv = 1 - u;
+  return {
+    x:
+      inv ** 3 * p0[0] +
+      3 * inv ** 2 * u * p1[0] +
+      3 * inv * u ** 2 * p2[0] +
+      u ** 3 * p3[0],
+    y:
+      inv ** 3 * p0[1] +
+      3 * inv ** 2 * u * p1[1] +
+      3 * inv * u ** 2 * p2[1] +
+      u ** 3 * p3[1],
+    tx:
+      3 * inv ** 2 * (p1[0] - p0[0]) +
+      6 * inv * u * (p2[0] - p1[0]) +
+      3 * u ** 2 * (p3[0] - p2[0]),
+    ty:
+      3 * inv ** 2 * (p1[1] - p0[1]) +
+      6 * inv * u * (p2[1] - p1[1]) +
+      3 * u ** 2 * (p3[1] - p2[1]),
+  };
+}
+
 export function drawRedAronia(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -160,17 +183,14 @@ export function drawRedAronia(
   season: Season,
   theme: Theme,
   now: number,
-  staticOnly: boolean,
   pointerNormX: number,
   snowAccum = 0,
 ) {
   const pal = FLORA_PALETTES[season][theme];
   const layer = theme === "dark" ? 0.54 : 0.76;
-  const t = staticOnly ? 0 : now * 0.001;
+  const t = now * 0.001;
   const { baseX, baseY, scale } = getRedAroniaBounds(w, h);
-  const sway = staticOnly
-    ? 0
-    : Math.sin(t * 1.2 + 1.8) * 3 + (pointerNormX - 0.5) * -10;
+  const sway = Math.sin(t * 1.2 + 1.8) * 3 + (pointerNormX - 0.5) * -10;
 
   const stems: { p: [number, number][]; w: number }[] = [
     {
@@ -248,7 +268,7 @@ export function drawRedAronia(
     ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
     ctx.stroke();
 
-    // Soft, clumpy winter snow cushion resting along the upper arching Aronia stems
+    // Winter snow ribbon along upper arching stems
     const stemOnset = i * 0.08;
     const stemSnow =
       season === "winter"
@@ -266,25 +286,7 @@ export function drawRedAronia(
       for (let sIdx = 0; sIdx <= steps; sIdx++) {
         const f = sIdx / steps;
         const u = uStart + (uEnd - uStart) * f;
-        const inv = 1 - u;
-        const sx =
-          inv ** 3 * p0[0] +
-          3 * inv ** 2 * u * p1[0] +
-          3 * inv * u ** 2 * p2[0] +
-          u ** 3 * p3[0];
-        const sy =
-          inv ** 3 * p0[1] +
-          3 * inv ** 2 * u * p1[1] +
-          3 * inv * u ** 2 * p2[1] +
-          u ** 3 * p3[1];
-        const tx =
-          3 * inv ** 2 * (p1[0] - p0[0]) +
-          6 * inv * u * (p2[0] - p1[0]) +
-          3 * u ** 2 * (p3[0] - p2[0]);
-        const ty =
-          3 * inv ** 2 * (p1[1] - p0[1]) +
-          6 * inv * u * (p2[1] - p1[1]) +
-          3 * u ** 2 * (p3[1] - p2[1]);
+        const { x: sx, y: sy, tx, ty } = evalCubicBezier(p0, p1, p2, p3, u);
         const horiz = Math.abs(tx) / (Math.hypot(tx, ty) || 1);
         const angleW = Math.pow(Math.max(0, (horiz - 0.2) / 0.8), 0.75);
         const env = Math.sin(f * Math.PI);
@@ -313,42 +315,27 @@ export function drawRedAronia(
       ctx.fill();
     }
 
-    // Alternate phyllotaxis along the actual BÃ©zier tangent of each arching stem
+    // Leaf nodes placed along each stem's cubic Bézier tangent
     const nodes = [0.3, 0.44, 0.58, 0.72, 0.85, 0.97];
     const isDark = theme === "dark";
     for (let k = 0; k < nodes.length; k++) {
       const u = nodes[k];
-      const inv = 1 - u;
-      const bx =
-        inv ** 3 * p0[0] +
-        3 * inv ** 2 * u * p1[0] +
-        3 * inv * u ** 2 * p2[0] +
-        u ** 3 * p3[0];
-      const by =
-        inv ** 3 * p0[1] +
-        3 * inv ** 2 * u * p1[1] +
-        3 * inv * u ** 2 * p2[1] +
-        u ** 3 * p3[1];
-
-      // Exact cubic BÃ©zier derivative for natural leaf-to-stem attachment angle
-      const dtx =
-        3 * inv * inv * (p1[0] - p0[0]) +
-        6 * inv * u * (p2[0] - p1[0]) +
-        3 * u * u * (p3[0] - p2[0]);
-      const dty =
-        3 * inv * inv * (p1[1] - p0[1]) +
-        6 * inv * u * (p2[1] - p1[1]) +
-        3 * u * u * (p3[1] - p2[1]);
+      const {
+        x: bx,
+        y: by,
+        tx: dtx,
+        ty: dty,
+      } = evalCubicBezier(p0, p1, p2, p3, u);
       const tangent = Math.atan2(dty, dtx);
 
       if (season !== "winter" && pal.aroniaLeaves.length > 0) {
         const lCol = pal.aroniaLeaves[(i + k) % pal.aroniaLeaves.length];
-        const sizeFade = 1.05 - u * 0.28; // slightly smaller fresh leaves near growing tip
+        const sizeFade = 1.05 - u * 0.28;
         const leafLen = 17.5 * scale * sizeFade;
         const side = (k + i) % 2 === 0 ? -1 : 1;
 
+        // Terminal leaf along stem tip; alternating leaves (~38° off tangent) along stem
         if (k === nodes.length - 1) {
-          // Graceful terminal leaf extending along the growing tip
           drawAroniaLeaf(
             ctx,
             bx,
@@ -361,7 +348,6 @@ export function drawRedAronia(
             isDark,
           );
         } else {
-          // Alternate leaf attached directly to the stem node at ~38Â° off the tangent
           drawAroniaLeaf(
             ctx,
             bx,
@@ -373,7 +359,6 @@ export function drawRedAronia(
             0.8 * layer,
             isDark,
           );
-          // Smaller opposite companion leaf slightly offset for lushness on mid-stem nodes
           if (k >= 1 && k <= 3) {
             drawAroniaLeaf(
               ctx,

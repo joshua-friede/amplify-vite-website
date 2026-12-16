@@ -13,25 +13,21 @@ export interface Particle {
   depth: number;
   colorIdx: number;
   variant: number;
-  /** 0 = normal falling; >0 = softly melting onto a branch (0..1 progress) */
+  /** 0 while falling; ramps 0..1 while melting onto a branch */
   meltProgress: number;
-  /** Whether this flake lies in the tree's depth plane and can land on branches */
   canCatchBranch: boolean;
-  /** Smooth 0..1 opacity ramp when a leaf detaches from inside the Bur Oak canopy */
+  /** 0..1 fade-in when detaching from inside the oak canopy */
   spawnFade: number;
 }
 
-/** Shared Photinus pyralis flash cycle so firefly movement & glow stay locked in sync */
+/** Shared flash cycle so firefly movement & glow stay in sync */
 export function getFireflyCycle(
   now: number,
   p: Particle,
-  staticOnly = false,
 ): { isGlowing: boolean; flash: number } {
   const period = 5200 + ((p.phase * 1931) % 3400);
   const offset = p.phase * 4729 + p.depth * 3100;
-  const cyclePos = staticOnly
-    ? p.phase % 1
-    : ((now + offset) % period) / period;
+  const cyclePos = ((now + offset) % period) / period;
   if (cyclePos >= 0.22) return { isGlowing: false, flash: 0 };
 
   const u = cyclePos / 0.22;
@@ -188,6 +184,7 @@ export function drawCrystalSnowflake(
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(0.95, size * 0.125);
 
+  // 3 crystal variants: double-barbed, hexagonal plate + tips, long single-barbed
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
@@ -240,7 +237,6 @@ export function drawCrystalSnowflake(
   ctx.stroke();
 }
 
-/** Slightly slendered native Crabapple / Apple (Malus ioensis) cupped white & blush petal */
 export function drawPetal(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -278,12 +274,12 @@ export function drawPetal(
   ctx.stroke();
 }
 
-/** Delicate Midwest milkweed / dandelion seed fluff (pappus) drifting on summer breezes */
 export function drawSeedFluff(
   ctx: CanvasRenderingContext2D,
   size: number,
   alpha: number,
 ) {
+  // Seed body, stalk, radiating fluff hairs, and outer halo
   const s = size * 1.9;
   ctx.globalAlpha = alpha * 0.85;
   ctx.fillStyle = "#7a5e42";
@@ -328,7 +324,6 @@ export function drawSeedFluff(
   ctx.fill();
 }
 
-/** Midwest firefly: 562nm luciferin bioluminescence (electric gold haze + crisp pinpoint core) */
 export function drawFirefly(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -336,6 +331,7 @@ export function drawFirefly(
 ) {
   if (flash < 0.01) return;
 
+  // Three-stage additive glow: outer haze, mid bloom, pinpoint core
   const prevComposite = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = "lighter";
 

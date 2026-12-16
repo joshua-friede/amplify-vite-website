@@ -95,20 +95,20 @@ export function SeasonIcon({ season }: { season: Season }) {
           <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
         </SvgIcon>
       );
-    case "winter":
+    case "winter": {
+      const axis = "M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2";
       return (
         <SvgIcon className="control-icon" strokeWidth={1.7}>
-          <path d="M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2" />
-          <path
-            d="M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2"
-            transform="rotate(60 12 12)"
-          />
-          <path
-            d="M12 2.5v19M9.5 5.2 12 7.4l2.5-2.2M9.5 18.8 12 16.6l2.5 2.2"
-            transform="rotate(120 12 12)"
-          />
+          {[0, 60, 120].map((deg) => (
+            <path
+              key={deg}
+              d={axis}
+              transform={deg ? `rotate(${deg} 12 12)` : undefined}
+            />
+          ))}
         </SvgIcon>
       );
+    }
   }
 }
 

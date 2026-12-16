@@ -68,7 +68,7 @@ interface LeafCurlSpec {
 }
 
 const OAK_LEAF_VARIANTS: LeafCurlSpec[] = [
-  // 0: Gently arched asymmetric broad Bur Oak leaf
+  // 0: broad arched leaf
   {
     bend: 0.14,
     sTwist: 0.05,
@@ -79,7 +79,7 @@ const OAK_LEAF_VARIANTS: LeafCurlSpec[] = [
     skewY: 0.06,
     shadeSide: 1,
   },
-  // 1: Cupped / curled dry leaf (right margin rolled inward in 3/4 view)
+  // 1: cupped leaf (right margin rolled inward)
   {
     bend: 0.3,
     sTwist: -0.06,
@@ -90,7 +90,7 @@ const OAK_LEAF_VARIANTS: LeafCurlSpec[] = [
     skewY: -0.08,
     shadeSide: 1,
   },
-  // 2: Slender S-twisted wind-curved leaf (left margin curled)
+  // 2: narrow S-curved leaf (left margin curled)
   {
     bend: -0.24,
     sTwist: 0.11,
@@ -101,7 +101,7 @@ const OAK_LEAF_VARIANTS: LeafCurlSpec[] = [
     skewY: 0.1,
     shadeSide: -1,
   },
-  // 3: Deeply curled autumn leaf (arched spine, folded half-profile)
+  // 3: curled autumn/winter leaf (half-profile fold)
   {
     bend: 0.38,
     sTwist: 0.04,
@@ -114,7 +114,6 @@ const OAK_LEAF_VARIANTS: LeafCurlSpec[] = [
   },
 ];
 
-/** Iconic White / Bur Oak lobed leaf with organic asymmetry, 3D curl & fold shading */
 export function drawOakLeafShape(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -159,31 +158,27 @@ export function drawOakLeafShape(
   };
 
   const buildBladePath = () => {
+    // Bur Oak blade outline: wide upper lobes -> deep central waist -> narrower basal lobes
     ctx.beginPath();
-    // Authentic Quercus macrocarpa (Bur Oak) obovate fiddle silhouette:
-    // broad flaring upper crown with shallow upper sinuses -> dramatic deep central waist -> narrower basal lobes
     const [tipX, tipY] = warp(0, -1.34);
     ctx.moveTo(tipX, tipY);
 
-    // Right side: broad rounded apex lobe -> shallow notch -> flaring upper crown -> huge wide shoulder
+    // Right margin (apex -> upper crown -> central waist -> basal lobes)
     bc(0.32, -1.34, 0.42, -1.14, 0.28, -1.02);
     bc(0.54, -1.08, 0.88, -0.98, 0.9, -0.76);
     bc(0.92, -0.58, 0.64, -0.6, 0.46, -0.54);
     bc(0.76, -0.56, 1.08, -0.44, 1.04, -0.18);
-    // Dramatic deep central Bur Oak "waist" sinus cutting almost to the midrib
     bc(1.0, 0.04, 0.42, -0.06, 0.16, 0.06);
-    // Narrower lower lobe & small basal lobe tapering cleanly to the cuneate base
     bc(0.46, 0.08, 0.68, 0.2, 0.62, 0.38);
     bc(0.56, 0.52, 0.34, 0.46, 0.2, 0.52);
     bc(0.36, 0.58, 0.4, 0.72, 0.28, 0.82);
     bc(0.18, 0.9, 0.08, 0.96, 0, 1.04);
 
-    // Left side: subtle natural asymmetry in lobe width & waist height
+    // Left margin (base -> waist -> upper crown -> apex)
     bc(-0.08, 0.96, -0.16, 0.9, -0.26, 0.8);
     bc(-0.36, 0.7, -0.32, 0.56, -0.18, 0.5);
     bc(-0.32, 0.44, -0.52, 0.5, -0.58, 0.34);
     bc(-0.64, 0.16, -0.42, 0.04, -0.14, 0.02);
-    // Deep central waist opening back up into the broad upper crown
     bc(-0.4, -0.1, -0.96, 0.0, -0.98, -0.22);
     bc(-1.02, -0.46, -0.7, -0.58, -0.42, -0.56);
     bc(-0.6, -0.62, -0.88, -0.62, -0.86, -0.8);
@@ -197,7 +192,7 @@ export function drawOakLeafShape(
   buildBladePath();
   ctx.fill();
 
-  // Subtle 3D cupped fold shading along the curled half of the blade
+  // Fold shading on the curled half of the blade
   if (spec.shadeSide !== 0) {
     ctx.save();
     buildBladePath();
@@ -236,7 +231,7 @@ export function drawOakLeafShape(
     ctx.stroke();
   }
 
-  // Curved organic midrib & lateral lobe veins following the warped Bur Oak crown & basal lobes
+  // Midrib and lateral lobe veins
   ctx.globalAlpha = alpha * 0.32;
   ctx.strokeStyle = isDark ? "#140c08" : "#fffcf5";
   ctx.lineWidth = Math.max(0.55, s * 0.06);
@@ -313,7 +308,7 @@ function drawBurAcorn(
   ctx.closePath();
   ctx.fill();
 
-  // Signature fringed Bur Oak cup lip
+  // Fringed cup rim
   ctx.strokeStyle = pal.acornCap;
   ctx.lineWidth = Math.max(0.8, s * 0.11);
   for (let i = -3; i <= 3; i++) {
@@ -326,11 +321,7 @@ function drawBurAcorn(
   ctx.restore();
 }
 
-/**
- * Appends a tapered quadratic branch polygon (and rounded joint caps) with
- * consistent clockwise (+1) screen winding so the entire tree skeleton can be
- * filled in one seamless nonzero pass with zero overlapping alpha seams.
- */
+/** Emits clockwise (+1) winding so the full skeleton fills in one nonzero pass with no alpha seams. */
 function addTaperedBranchPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -369,7 +360,6 @@ function addTaperedBranchPath(
   for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i][0], rightPts[i][1]);
   ctx.closePath();
 
-  // Clockwise joint caps smooth bends & branch forks inside the unified silhouette
   const rStart = wStart * 0.49;
   if (capStart && rStart >= 1.2) {
     ctx.moveTo(x + rStart, y);
@@ -382,7 +372,7 @@ function addTaperedBranchPath(
   }
 }
 
-/** Stroke a sub-range [uStart..1] of a quadratic BÃ©zier (e.g. starting outside the trunk) */
+/** Strokes [uStart..1] of a quadratic Bézier (used to start bark highlights outside the trunk). */
 function strokeQuadSubrange(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -421,12 +411,7 @@ function strokeQuadSubrange(
   ctx.stroke();
 }
 
-/**
- * Appends a sleek, clockwise (+1 winding) winter snow dusting hugging the exact
- * sky-facing bark edge of a branch segment. Enforces a >= 1.65px rasterizable
- * ribbon height along active limbs so 1x (dpr=1) displays never suffer sub-pixel
- * MSAA dropout or flickering dashed lines during wind sway.
- */
+/** Enforces >= ~1.7px ribbon height and clockwise (+1) winding so 1x displays don't suffer sub-pixel MSAA flicker during wind sway. */
 function addBranchSnowDustingPath(
   ctx: CanvasRenderingContext2D,
   seg: BranchSegment,
@@ -443,20 +428,17 @@ function addBranchSnowDustingPath(
   const x1 = seg.ex + sw2;
   const y1 = seg.ey;
 
-  // Skip steep upright branches cleanly instead of drawing sub-pixel slivers
+  // Skip steep upright branches to avoid sub-pixel slivers
   const chordHoriz = Math.abs(x1 - x0) / (Math.hypot(x1 - x0, y1 - y0) || 1);
   if (chordHoriz < 0.62) return false;
 
-  // Limbs emerging from the trunk or sprouting out of a thicker parent limb's midpoint start cleanly outside
-  // the parent bark so snow never cuts through a horizontal bough; end-fork branches start at u = 0
+  // Start outside parent bark on trunk/side-sprout limbs so snow doesn't cut across a parent bough
   const detachedStart =
     seg.parentIdx === undefined || Boolean(seg.isSideSprout);
   const uStart = detachedStart ? 0.24 : 0;
   const uEnd = seg.hasChildren ? 1 : 0.96;
   const steps = 8;
 
-  // Keep polygon body rasterizable (>= ~1.7px total height) even during early accumulation,
-  // then plump into a richer snow cushion (up to ~7.2px on thick boughs) for lingering visitors.
   const thickScale = 0.42 + 0.58 * smooth;
 
   const topPts: [number, number][] = [];
@@ -475,12 +457,12 @@ function addBranchSnowDustingPath(
 
     const wHere = seg.wStart * (1 - u) + seg.wEnd * u;
 
-    // Snow rests naturally on horizontal & gently-sloping boughs (clamped >= 0.55 on qualifying limbs)
+    // Weight snow thickness toward horizontal limbs
     const skyFace = Math.abs(tx) / mag;
     const slopeFactor =
       0.55 + 0.45 * Math.pow(Math.max(0, (skyFace - 0.56) / 0.44), 0.85);
 
-    // Gentle feathering at detached starts and terminal twig tips; full thickness through end-forks
+    // Taper snow thickness at detached starts and terminal twig tips
     let endEnv = 1;
     if (detachedStart && t < 0.22) {
       endEnv *= 0.25 + 0.75 * Math.sin((t / 0.22) * Math.PI * 0.5);
@@ -489,7 +471,7 @@ function addBranchSnowDustingPath(
       endEnv *= 0.2 + 0.8 * Math.sin(((1 - t) / 0.22) * Math.PI * 0.5);
     }
 
-    // Subtle organic snow undulation along the branch (no blobs)
+    // Low-frequency thickness variation along the limb
     const naturalWave =
       0.86 +
       0.14 * Math.sin(u * Math.PI * (2.5 + (segIdx % 3) * 0.6) + segIdx * 2.1) +
@@ -502,13 +484,13 @@ function addBranchSnowDustingPath(
       endEnv;
     const dustBelow = Math.max(0.55, dustAbove * 0.24) * endEnv;
 
-    // Pure vertical upper rim so meeting fork limbs share the exact same vertical edge
+    // Pure vertical upper rim so meeting fork limbs share the exact same edge
     const rimY = py - wHere * (0.42 - smooth * 0.14);
     topPts.push([px, rimY - dustAbove]);
     botPts.push([px, rimY + dustBelow]);
   }
 
-  // Always emit clockwise (+1 screen winding)
+  // Keep clockwise winding regardless of branch direction
   if (x1 >= x0) {
     ctx.moveTo(topPts[0][0], topPts[0][1]);
     for (let i = 1; i <= steps; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
@@ -522,10 +504,6 @@ function addBranchSnowDustingPath(
   return true;
 }
 
-/**
- * Deterministic ancient Bur Oak skeleton: thick buttressed trunk, strong central
- * leader climbing to a balanced dome, responsive on both desktop & mobile.
- */
 export function buildBurOak(w: number, h: number): BurOakModel {
   const rand = mulberry32(2049);
   const segments: BranchSegment[] = [];
@@ -535,10 +513,6 @@ export function buildBurOak(w: number, h: number): BurOakModel {
   const isMobile = w < 720;
   const leafScale = isMobile ? 0.78 : Math.min(1.18, Math.max(0.9, w / 1150));
 
-  /**
-   * Real oak leaves grow in clustered terminal rosettes directly from twig tips/nodes,
-   * fanning outward along the branch direction (never floating detached in mid-air).
-   */
   function pushLeafCluster(
     x: number,
     y: number,
@@ -548,9 +522,9 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     depth: number,
   ) {
     for (let i = 0; i < count; i++) {
-      const fanFrac = count === 1 ? 0 : i / (count - 1) - 0.5; // -0.5 .. +0.5
+      const fanFrac = count === 1 ? 0 : i / (count - 1) - 0.5;
       const fanAngle = fanFrac * 2.1 + (rand() - 0.5) * 0.28;
-      // Rotate leaf so its apex (-y in local space) points outward along baseAngle + fanAngle
+      // Leaf apex is -y in local space; +PI/2 aligns it along branch direction
       leafAnchors.push({
         x,
         y,
@@ -597,8 +571,8 @@ export function buildBurOak(w: number, h: number): BurOakModel {
       isSideSprout,
     });
 
+    // Leaf rosettes at twig tips and mid-twig side pairs
     if (depth >= 2) {
-      // Terminal rosette attached right at twig tip
       pushLeafCluster(
         ex,
         ey,
@@ -607,7 +581,6 @@ export function buildBurOak(w: number, h: number): BurOakModel {
         depth === maxDepth ? 0.92 : 1.0,
         depth,
       );
-      // Side pair attached right at mid-twig node for natural leafy branch fullness
       if (depth === maxDepth) {
         pushLeafCluster(mx, my, angle - 0.55, 1, 0.86, depth);
         pushLeafCluster(mx, my, angle + 0.55, 1, 0.86, depth);
@@ -665,7 +638,7 @@ export function buildBurOak(w: number, h: number): BurOakModel {
     }
   }
 
-  // Responsive grounding: planted below the raised hill ridge so roots sink naturally into the slope
+  // Trunk origin sits below the hill ridge so roots clip into the ground
   const baseX = isMobile
     ? Math.max(48, w * 0.14)
     : Math.max(135, Math.min(w * 0.165, 290));
@@ -774,60 +747,66 @@ export function drawBurOak(
   season: Season,
   theme: Theme,
   now: number,
-  staticOnly: boolean,
   pointerNormX: number,
   branchSnow?: number[],
 ) {
   const pal = FLORA_PALETTES[season][theme];
   const isDark = theme === "dark";
-  const t = staticOnly ? 0 : now * 0.001;
-  const sway = staticOnly
-    ? 0
-    : Math.sin(t * 0.85) * 2.2 + (pointerNormX - 0.5) * 8;
+  const t = now * 0.001;
+  const sway = Math.sin(t * 0.85) * 2.2 + (pointerNormX - 0.5) * 8;
 
-  // Continuous height-based sway keeps roots planted and every branch/leaf joint 100% locked
+  // Height-based sway keeps roots planted and branch/leaf joints locked
   const swayAt = (y: number) => {
-    if (sway === 0) return 0;
     const hFrac = Math.max(0, (tree.baseY - y) / tree.trunkTotalH);
     return sway * Math.pow(hFrac, 1.35) * 0.45;
   };
 
-  // Quiet atmospheric backdrop layer so the center card stays the focal point
   const layer = isDark ? 0.5 : 0.72;
 
-  // 1. Back oak leaves (anchored at petiole base directly onto twig nodes, synced to twig sway)
+  const drawCanopyLeaf = (
+    lf: LeafAnchor,
+    leafS: number,
+    flutter: number,
+    alpha: number,
+    variant: number,
+  ) => {
+    ctx.save();
+    ctx.translate(lf.x + swayAt(lf.y), lf.y);
+    ctx.rotate(lf.angle + flutter);
+    // Shift so the leaf's petiole base (y = +1.08*s) attaches directly to the twig node
+    ctx.translate(0, -1.08 * leafS);
+    drawOakLeafShape(
+      ctx,
+      leafS,
+      pal.oakLeaves[lf.colorIdx % pal.oakLeaves.length],
+      alpha,
+      isDark,
+      true,
+      variant,
+    );
+    ctx.restore();
+  };
+
+  // Back canopy leaves
   if (season !== "winter") {
     for (let i = 0; i < tree.leafAnchors.length; i += 2) {
       const lf = tree.leafAnchors[i];
-      const sw = swayAt(lf.y);
-      const flutter = staticOnly ? 0 : Math.sin(t * 1.35 + lf.phase) * 0.05;
-      const leafS = lf.size * (season === "spring" ? 0.78 : 1);
-      ctx.save();
-      ctx.translate(lf.x + sw, lf.y);
-      ctx.rotate(lf.angle + flutter);
-      // Offset so the leaf's petiole base (y = +1.08*s) attaches directly to the twig node
-      ctx.translate(0, -1.08 * leafS);
-      drawOakLeafShape(
-        ctx,
-        leafS,
-        pal.oakLeaves[lf.colorIdx % pal.oakLeaves.length],
+      drawCanopyLeaf(
+        lf,
+        lf.size * (season === "spring" ? 0.78 : 1),
+        Math.sin(t * 1.35 + lf.phase) * 0.05,
         (season === "spring" ? 0.68 : 0.76) * layer,
-        isDark,
-        true,
         season === "autumn" ? i % 4 : i % 3,
       );
-      ctx.restore();
     }
   }
 
-  // 2. Unified wood silhouette (root flare + trunk + all limbs & twigs filled in ONE nonzero pass
-  //    so semi-transparent branches never show overlapping darker starts inside the trunk)
+  // Wood silhouette: root flare + trunk + branches in one nonzero pass (avoids alpha overlap seams)
   ctx.save();
   ctx.fillStyle = pal.bark;
   ctx.globalAlpha = 0.84 * layer;
   ctx.beginPath();
 
-  // Buttressed root flare extending cleanly into the clipped earth ridge
   const rootTopSw = swayAt(tree.baseY - 56);
   ctx.moveTo(tree.baseX + rootTopSw - tree.baseW * 0.52, tree.baseY - 56);
   ctx.lineTo(tree.baseX + rootTopSw + tree.baseW * 0.52, tree.baseY - 56);
@@ -866,7 +845,7 @@ export function drawBurOak(
   ctx.fill("nonzero");
   ctx.restore();
 
-  // 3. Bark highlights (starting outside the trunk edge on primary limbs)
+  // Bark highlights
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (let segIdx = 0; segIdx < tree.segments.length; segIdx++) {
@@ -897,9 +876,7 @@ export function drawBurOak(
     }
   }
 
-  // 3b. Subtle, translucent winter snow dusting flowing continuously along upper branch rims.
-  //     Each dusted branch keeps a rasterizable >= 1.7px polygon and fades in smoothly via alpha
-  //     so 1x displays never show sub-pixel MSAA flicker or broken dashes.
+  // Fade snow via per-branch alpha (not sub-pixel thickness) to prevent 1x MSAA flicker
   if (season === "winter" && branchSnow && branchSnow.length > 0) {
     const baseSnowAlpha = isDark ? 0.68 : 0.86;
     ctx.save();
@@ -909,7 +886,6 @@ export function drawBurOak(
       if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
       const limbSnow = Math.max(0, Math.min(1, branchSnow[segIdx] ?? 0));
       if (limbSnow <= 0.006) continue;
-      // Zero-slope smoothstep onset so fresh branches fade in imperceptibly with zero pop
       const smooth = limbSnow * limbSnow * (3 - 2 * limbSnow);
       ctx.beginPath();
       if (
@@ -930,11 +906,11 @@ export function drawBurOak(
     ctx.restore();
   }
 
-  // 4. Hanging Bur Oak Acorns (autumn only)
+  // Acorns (autumn)
   if (season === "autumn") {
     for (const ac of tree.acornAnchors) {
       const sw = swayAt(ac.y);
-      const swing = staticOnly ? 0 : Math.sin(t * 1.4 + ac.phase) * 0.08;
+      const swing = Math.sin(t * 1.4 + ac.phase) * 0.08;
       drawBurAcorn(ctx, ac.x + sw, ac.y, ac.size, ac.angle + swing, pal, layer);
       if (ac.pair) {
         drawBurAcorn(
@@ -950,27 +926,17 @@ export function drawBurOak(
     }
   }
 
-  // 5. Foreground oak leaves (petiole-attached to twig tips, plus occasional dry winter leaves)
+  // Foreground canopy leaves (plus sparse persistent winter leaves)
   for (let i = 1; i < tree.leafAnchors.length; i += 2) {
     const lf = tree.leafAnchors[i];
     if (season === "winter" && i % 11 !== 1) continue;
-    const sw = swayAt(lf.y);
-    const flutter = staticOnly ? 0 : Math.sin(t * 1.45 + lf.phase) * 0.06;
-    const leafS = lf.size * (season === "spring" ? 0.76 : 0.96);
-    ctx.save();
-    ctx.translate(lf.x + sw, lf.y);
-    ctx.rotate(lf.angle + flutter);
-    ctx.translate(0, -1.08 * leafS);
-    drawOakLeafShape(
-      ctx,
-      leafS,
-      pal.oakLeaves[lf.colorIdx % pal.oakLeaves.length],
+    drawCanopyLeaf(
+      lf,
+      lf.size * (season === "spring" ? 0.76 : 0.96),
+      Math.sin(t * 1.45 + lf.phase) * 0.06,
       (season === "winter" ? 0.55 : 0.8) * layer,
-      isDark,
-      true,
       season === "winter" ? 3 : season === "autumn" ? i % 4 : i % 3,
     );
-    ctx.restore();
   }
 
   ctx.globalAlpha = 1;

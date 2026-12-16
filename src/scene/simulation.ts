@@ -9,7 +9,7 @@ import { drawRedAronia, getRedAroniaBounds } from "./flora/redAronia";
 import {
   clipAboveGroundRidge,
   drawSettledGroundFlora,
-  drawWoodlandHorizon,
+  drawHorizon,
   getFrontGroundY,
   getGroundMotion,
   getSnowSurfaceY,
@@ -77,6 +77,10 @@ export function createSceneState(): SceneState {
   };
 }
 
+function getParticleCount(season: Season): number {
+  return season === "winter" ? 40 : 24;
+}
+
 export function resetSceneSeason(
   state: SceneState,
   season: Season,
@@ -90,8 +94,13 @@ export function resetSceneSeason(
   state.branchSnowTarget = [];
   state.aroniaSnow = 0;
   state.aroniaSnowTarget = 0;
-  const count = season === "winter" ? 40 : 24;
-  state.particles = createParticles(count, width, height, season, state.oak);
+  state.particles = createParticles(
+    getParticleCount(season),
+    width,
+    height,
+    season,
+    state.oak,
+  );
 }
 
 export function resizeScene(
@@ -104,8 +113,13 @@ export function resizeScene(
   state.height = height;
   state.oak = buildBurOak(width, height);
   if (state.particles.length === 0) {
-    const count = season === "winter" ? 40 : 24;
-    state.particles = createParticles(count, width, height, season, state.oak);
+    state.particles = createParticles(
+      getParticleCount(season),
+      width,
+      height,
+      season,
+      state.oak,
+    );
   }
 }
 
@@ -120,13 +134,12 @@ export function hitTestScene(
 
   const { width, height, oak } = state;
 
-  // 1. Upper-right Moon / Sun
+  // Hit-test order: celestial -> aronia -> oak (checked against trunk/limb segments)
   const celestial = getCelestialPos(width, height, season);
   if (Math.hypot(x - celestial.x, y - celestial.y) <= celestial.hitRadius) {
     return "celestial";
   }
 
-  // 2. Lower-right foreground Red Aronia
   const aronia = getRedAroniaBounds(width, height);
   if (
     x >= aronia.baseX - 165 * aronia.scale &&
@@ -137,7 +150,6 @@ export function hitTestScene(
     return "aronia";
   }
 
-  // 3. Left ancient Bur Oak (distance against actual trunk, limb & crown segments)
   if (oak) {
     for (const seg of oak.segments) {
       const pad = Math.max(26, seg.wStart * 0.85 + 18);
@@ -177,12 +189,7 @@ export function applyClickImpulse(
   }
 
   if (state.settled.length > 0) {
-    const { parallax, sway } = getGroundMotion(
-      state.width,
-      now,
-      false,
-      pointerX,
-    );
+    const { parallax, sway } = getGroundMotion(state.width, now, pointerX);
     for (const item of state.settled) {
       if (item.retireAt !== undefined) continue;
       const sx = item.xFrac * state.width;
@@ -222,7 +229,6 @@ function retireCrowdedItem(settled: SettledItem[], width: number, now: number) {
   if (toRetire) toRetire.retireAt = now;
 }
 
-/** Advances particle physics & seasonal accumulation by one frame and renders all 8 canvas layers */
 export function stepAndRenderScene(
   ctx: CanvasRenderingContext2D,
   state: SceneState,
@@ -244,7 +250,7 @@ export function stepAndRenderScene(
 
   ctx.clearRect(0, 0, width, height);
 
-  // Smoothly ease displayed snow toward landing-driven targets
+  // Ease rendered snow values toward flake-landing targets
   if (season === "winter") {
     const snowEase = 1 - Math.pow(1 - 0.006, dt);
     state.snowAccum += (state.snowTarget - state.snowAccum) * snowEase;
@@ -298,33 +304,28 @@ export function stepAndRenderScene(
   const { parallax: gParallax, sway: gSway } = getGroundMotion(
     width,
     now,
-    false,
     horizonPointerX,
   );
 
-  // 0. Sky layer (Sun, Moon, stars, clouds)
-  drawSky(ctx, width, height, season, theme, now, false, pointerNormX);
+  // Scene render order (back to front): sky, far wind, horizon, oak, mid/near wind, aronia, particles, ground litter
+  drawSky(ctx, width, height, season, theme, now, pointerNormX);
 
-  // 1. Far plane wind contours
   drawWindContours(
     ctx,
     width,
     height,
     now,
-    false,
     activePointer,
     state.ripples,
     palette,
     "far",
   );
 
-  // 2. Woodland horizon + winter snow blanket
-  drawWoodlandHorizon(
+  drawHorizon(
     ctx,
     width,
     height,
     now,
-    false,
     horizonPointerX,
     palette,
     season,
@@ -332,7 +333,6 @@ export function stepAndRenderScene(
     state.snowAccum,
   );
 
-  // 3. Ancient Bur Oak (clipped along the foreground earth / snow ridge)
   const activeSnow = season === "winter" ? state.snowAccum : 0;
   if (state.oak) {
     ctx.save();
@@ -341,7 +341,6 @@ export function stepAndRenderScene(
       width,
       height,
       now,
-      false,
       horizonPointerX,
       activeSnow,
       0,
@@ -352,20 +351,17 @@ export function stepAndRenderScene(
       season,
       theme,
       now,
-      false,
       pointerNormX,
       state.branchSnow,
     );
     ctx.restore();
   }
 
-  // 4–5. Midground & near wind contours
   drawWindContours(
     ctx,
     width,
     height,
     now,
-    false,
     activePointer,
     state.ripples,
     palette,
@@ -376,25 +372,14 @@ export function stepAndRenderScene(
     width,
     height,
     now,
-    false,
     activePointer,
     state.ripples,
     palette,
     "near",
   );
 
-  // 6. Red Aronia shrub (clipped cleanly along the foreground earth / snow ridge)
   ctx.save();
-  clipAboveGroundRidge(
-    ctx,
-    width,
-    height,
-    now,
-    false,
-    horizonPointerX,
-    activeSnow,
-    0,
-  );
+  clipAboveGroundRidge(ctx, width, height, now, horizonPointerX, activeSnow, 0);
   drawRedAronia(
     ctx,
     width,
@@ -402,13 +387,11 @@ export function stepAndRenderScene(
     season,
     theme,
     now,
-    false,
     pointerNormX,
     state.aroniaSnow,
   );
   ctx.restore();
 
-  // 7. Drifting seasonal particles & landings
   const pad = 32;
   const lerp25 = 1 - Math.pow(1 - 0.025, dt);
   const lerp30 = 1 - Math.pow(1 - 0.03, dt);
@@ -420,6 +403,7 @@ export function stepAndRenderScene(
 
     if (season === "summer") {
       if (isDark) {
+        // Fireflies: wander and rise slightly during flash cycles
         const cycle = getFireflyCycle(now, p);
         fireflyFlash = cycle.flash;
         const fx = 0.00028 + (p.phase % 0.00034);
@@ -438,6 +422,7 @@ export function stepAndRenderScene(
         p.vx *= fireflyDamp;
         p.vy *= fireflyDamp;
       } else {
+        // Summer day: drifting seed fluff
         const targetVx = (0.38 + sway * 0.35) * p.depth;
         const targetVy =
           (Math.cos(now * 0.00085 + p.phase) * 0.24 - 0.04) * p.depth;
@@ -446,6 +431,7 @@ export function stepAndRenderScene(
         p.angle = sway * 0.28;
       }
     } else if (season === "winter") {
+      // Multi-frequency drifting snow
       const snowFreq = 0.00055 + p.variant * 0.00018 + (p.phase % 0.00032);
       const snowSway =
         Math.sin(now * snowFreq + p.phase * 1.7) * 0.32 +
@@ -456,6 +442,7 @@ export function stepAndRenderScene(
       p.vy += (targetVy - p.vy) * lerp25;
       p.angle += p.spin * dt;
     } else if (season === "autumn") {
+      // Gusting breeze + leaf rocking/tumbling
       if (p.spawnFade < 1) {
         p.spawnFade = Math.min(1, p.spawnFade + (dt * 16.667) / 650);
       }
@@ -489,6 +476,7 @@ export function stepAndRenderScene(
         p.angle += (p.spin * 0.85 + rock * 0.008) * dt;
       }
     } else {
+      // Spring petals
       const springCeiling =
         p.y < height * 0.24
           ? ((height * 0.24 - p.y) / (height * 0.24)) * 0.45
@@ -502,6 +490,7 @@ export function stepAndRenderScene(
       p.angle += p.spin * dt;
     }
 
+    // Cursor interaction: swirl for summer, push away for other seasons
     if (pointer.active && !calm && p.meltProgress === 0) {
       const dx = p.x - pointer.x;
       const dy = p.y - pointer.y;
@@ -534,7 +523,7 @@ export function stepAndRenderScene(
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      // Tree-plane flakes (~40%) softly dust oak limbs or Red Aronia stems
+      // Only tree-plane flakes (~40%) catch limbs so snow passes both in front and behind
       if (season === "winter" && p.vy > 0 && p.canCatchBranch) {
         let caught = false;
         if (state.oak) {
@@ -623,7 +612,7 @@ export function stepAndRenderScene(
       }
     }
 
-    // Cushioned ground landing for autumn leaves & spring petals
+    // Ground landing, deceleration cushion, and local autumn leaf piling
     if (
       (season === "autumn" || season === "spring") &&
       p.vy > 0 &&
@@ -798,14 +787,12 @@ export function stepAndRenderScene(
     ctx.restore();
   }
 
-  // 8. Fallen autumn oak leaves & spring petals resting along the foreground hill
   drawSettledGroundFlora(
     ctx,
     state.settled,
     width,
     height,
     now,
-    false,
     horizonPointerX,
     palette,
     season,

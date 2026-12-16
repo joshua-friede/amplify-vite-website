@@ -49,7 +49,6 @@ body {
   max-width: 452px;
 }
 
-/* Botanical frosted glass field-note card with glassy blurred overshoot flares */
 .card {
   --mx: 50%;
   --my: 0%;
@@ -68,7 +67,7 @@ body {
   --frame-flare: rgba(215, 232, 255, 0.3);
 }
 
-/* Soft, glassy horizontal overshoot flares extending past left & right corners */
+/* Corner overshoot hairlines extending past card edges */
 .card::before {
   content: "";
   position: absolute;
@@ -97,7 +96,6 @@ body {
   z-index: 1;
 }
 
-/* Soft, glassy vertical overshoot flares extending past top & bottom corners */
 .card::after {
   content: "";
   position: absolute;
@@ -695,7 +693,6 @@ button:focus-visible,
   }
 }
 
-/* Under calm motion, disable sudden entrance slide/scale while keeping gentle ambient calm */
 :root[data-motion="calm"] .card {
   animation: none;
 }

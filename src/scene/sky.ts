@@ -1,7 +1,7 @@
 import { getLunarPhase } from "../astronomy";
 import type { Season, Theme } from "../seasons";
 
-/** Shared sky coordinates for the Moon / Sun (used by both rendering and hover hit-testing) */
+/** Shared by sky rendering and hover hit-testing. */
 export function getCelestialPos(
   width: number,
   height: number,
@@ -18,17 +18,16 @@ export function getCelestialPos(
 let cachedMoonKey = "";
 let cachedMoonCanvas: HTMLCanvasElement | null = null;
 
-/**
- * Generates a semi-realistic near-side Moon texture once on a 128Ã—128 offscreen canvas:
- * real feathered lunar maria basins, subtle regolith grain, Tycho & Copernicus highlights,
- * spherical limb shading, and the exact live astronomical phase terminator.
- */
+function hash01(seed: number): number {
+  return (((Math.sin(seed) * 43758.5453) % 1) + 1) % 1;
+}
+
 function getMoonSprite(
   season: Season,
   phase: number,
   illumination: number,
 ): HTMLCanvasElement {
-  // Bucket phase to 0.002 (~1.4h) so we only regenerate when phase/season meaningfully changes
+  // Bucket phase to 0.002 (~1.4h) to avoid regenerating the offscreen texture every frame
   const phaseBucket = Math.round(phase * 500);
   const key = `${season}:${phaseBucket}`;
   if (cachedMoonCanvas && cachedMoonKey === key) return cachedMoonCanvas;
@@ -44,7 +43,7 @@ function getMoonSprite(
 
   const isWarm = season === "autumn";
 
-  // 1. Base spherical lunar regolith (subtle highlands brightness + limb falloff)
+  // Base lunar disc with limb darkening
   mctx.save();
   mctx.beginPath();
   mctx.arc(half, half, r, 0, Math.PI * 2);
@@ -70,7 +69,7 @@ function getMoonSprite(
   mctx.fillStyle = baseGrad;
   mctx.fillRect(0, 0, size, size);
 
-  // 2. Feathered real near-side lunar maria (soft radial basins)
+  // Near-side maria basins: [x, y, radius, opacity] in unit disc coordinates
   const mariaColor = isWarm ? "86, 70, 52" : "74, 88, 106";
   const basins: [number, number, number, number][] = [
     [-0.56, -0.04, 0.42, 0.34],
@@ -103,7 +102,7 @@ function getMoonSprite(
     mctx.fill();
   }
 
-  // 3. Subtle bright highland craters (Tycho in south + Copernicus near center-west)
+  // Tycho crater rays and bright highland craters: [x, y, radius]
   const tychoX = half - 0.12 * r;
   const tychoY = half + 0.62 * r;
   mctx.strokeStyle = isWarm
@@ -137,10 +136,10 @@ function getMoonSprite(
     mctx.fill();
   }
 
-  // 4. Fine deterministic regolith micro-texture speckles
+  // Deterministic regolith speckle
   for (let i = 0; i < 110; i++) {
-    const u = (((Math.sin(i * 91.7 + 13.3) * 43758.5453) % 1) + 1) % 1;
-    const v = (((Math.sin(i * 213.1 + 47.9) * 43758.5453) % 1) + 1) % 1;
+    const u = hash01(i * 91.7 + 13.3);
+    const v = hash01(i * 213.1 + 47.9);
     const angle = u * Math.PI * 2;
     const dist = Math.sqrt(v) * r * 0.94;
     const sx = half + Math.cos(angle) * dist;
@@ -152,7 +151,7 @@ function getMoonSprite(
     mctx.fill();
   }
 
-  // 5. Softly feathered lunar phase mask via alpha (waxing lit right, waning lit left)
+  // Phase terminator mask via destination-in (waxing lit right, waning lit left; 0.045 alpha = earthshine)
   if (illumination < 0.995) {
     const maskCanvas = document.createElement("canvas");
     maskCanvas.width = size;
@@ -211,7 +210,6 @@ function getMoonSprite(
   return c;
 }
 
-/** Subtle celestial layer: Sun + wispy clouds (Day) or real-phase Moon + quiet stars (Night) */
 export function drawSky(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -219,12 +217,11 @@ export function drawSky(
   season: Season,
   theme: Theme,
   now: number,
-  staticOnly: boolean,
   pointerNormX: number,
 ) {
   const isDark = theme === "dark";
-  const t = staticOnly ? 0 : now * 0.001;
-  const parallax = staticOnly ? 0 : (pointerNormX - 0.5) * -6;
+  const t = now * 0.001;
+  const parallax = (pointerNormX - 0.5) * -6;
 
   const pos = getCelestialPos(width, height, season);
   const cx = pos.x + parallax;
@@ -233,19 +230,18 @@ export function drawSky(
   ctx.save();
 
   if (isDark) {
-    // 1. Quiet upper-sky pinpoint stars (upper ~50% only so lower meadow stays calm for fireflies)
+    // Keep stars in the upper ~50% so the lower half stays clear for fireflies
     const starCount = 26;
     for (let i = 0; i < starCount; i++) {
-      const hx = (((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1) + 1) % 1;
-      const hy = (((Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1) + 1) % 1;
+      const hx = hash01(i * 127.1 + 311.7);
+      const hy = hash01(i * 269.5 + 183.3);
       const sx = hx * width + parallax * 0.35;
       const sy = hy * height * 0.48 + 10;
       if (Math.hypot(sx - cx, sy - cy) < 42) continue;
 
-      const twinkle = staticOnly
-        ? 0.7
-        : 0.45 +
-          0.55 * (0.5 + 0.5 * Math.sin(t * (0.6 + (i % 4) * 0.22) + i * 2.1));
+      const twinkle =
+        0.45 +
+        0.55 * (0.5 + 0.5 * Math.sin(t * (0.6 + (i % 4) * 0.22) + i * 2.1));
       const r = i % 5 === 0 ? 1.35 : 0.85;
       ctx.globalAlpha = twinkle * (season === "summer" ? 0.55 : 0.62);
       ctx.fillStyle = i % 3 === 0 ? "#e8f1ff" : "#fffcf2";
@@ -254,7 +250,7 @@ export function drawSky(
       ctx.fill();
     }
 
-    // 2. Real astronomical lunar phase, real parallactic sky tilt & lit-limb glow
+    // Moon halo shifted toward the lit limb, then cached phase sprite rotated by parallactic tilt
     const { phase, illumination, tilt: moonTilt } = getLunarPhase();
     const moonR = width < 640 ? 16 : 22;
     const haloStrength = 0.06 + Math.pow(illumination, 0.85) * 0.74;
@@ -289,7 +285,6 @@ export function drawSky(
     ctx.arc(haloX, haloY, haloR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Render cached semi-realistic real-phase Moon sprite
     const moonSprite = getMoonSprite(season, phase, illumination);
     ctx.save();
     ctx.translate(cx, cy);
@@ -299,7 +294,7 @@ export function drawSky(
     ctx.drawImage(moonSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
     ctx.restore();
   } else {
-    // 1. Soft luminous seasonal sun
+    // Sun disc and radial halo
     const sunR = width < 640 ? 16 : 21;
     const sunCore =
       season === "winter"
@@ -342,7 +337,7 @@ export function drawSky(
     ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Airy, minimalist drifting cloud wisps
+    // Drifting clouds
     const clouds = [
       { baseX: 0.28, y: 0.14, scale: 1.05, speed: 3.2, alpha: 0.34 },
       { baseX: 0.66, y: 0.24, scale: 0.85, speed: 2.2, alpha: 0.26 },

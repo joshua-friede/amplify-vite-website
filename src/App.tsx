@@ -38,6 +38,8 @@ interface ContactChannel {
 }
 
 const EMAIL_ADDRESS = "contact@joshfrie.de";
+const LINKEDIN_URL = "https://www.linkedin.com/in/joshua-friede";
+const GITHUB_URL = "https://github.com/joshua-friede";
 
 const CHANNELS: ContactChannel[] = [
   {
@@ -50,14 +52,14 @@ const CHANNELS: ContactChannel[] = [
     id: "linkedin",
     label: "LinkedIn",
     handle: "in/joshua-friede",
-    href: "https://www.linkedin.com/in/joshua-friede",
+    href: LINKEDIN_URL,
     external: true,
   },
   {
     id: "github",
     label: "GitHub",
     handle: "github.com/joshua-friede",
-    href: "https://github.com/joshua-friede",
+    href: GITHUB_URL,
     external: true,
   },
 ];
@@ -109,14 +111,12 @@ function App() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Clear pending copy-toast timer on unmount
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
-  // Re-evaluate Central Time date/clock and sunrise/sunset theme every 30s
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       const now = new Date();
@@ -165,7 +165,6 @@ function App() {
     });
   }, [systemReducedMotion]);
 
-  // Keyboard shortcuts: C = copy email, E = email, L = LinkedIn, G = GitHub, S = cycle season, T = toggle theme, M = toggle motion
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -180,18 +179,10 @@ function App() {
           window.location.href = `mailto:${EMAIL_ADDRESS}`;
           break;
         case "l":
-          window.open(
-            "https://www.linkedin.com/in/joshua-friede",
-            "_blank",
-            "noopener,noreferrer",
-          );
+          window.open(LINKEDIN_URL, "_blank", "noopener,noreferrer");
           break;
         case "g":
-          window.open(
-            "https://github.com/joshua-friede",
-            "_blank",
-            "noopener,noreferrer",
-          );
+          window.open(GITHUB_URL, "_blank", "noopener,noreferrer");
           break;
         case "s":
           handleCycleSeason();

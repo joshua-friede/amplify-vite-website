@@ -1,4 +1,4 @@
-import { getCentralClock, type Theme } from "./seasons";
+import { formatClockTime, getCentralClock, type Theme } from "./seasons";
 
 const REF_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
 const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
@@ -15,10 +15,6 @@ function normRad(a: number): number {
   return r - Math.PI;
 }
 
-/**
- * Estimates sunrise and sunset hours in US Central Time (40°N, 90°W)
- * using solar declination math — zero geolocation prompts or external APIs.
- */
 export function getSolarWindow(date = new Date()): {
   sunriseHour: number;
   sunsetHour: number;
@@ -29,6 +25,7 @@ export function getSolarWindow(date = new Date()): {
   const utcStart = Date.UTC(clock.year, 0, 0);
   const dayOfYear = Math.floor((utcDay - utcStart) / 86_400_000);
 
+  // 90.833° standard solar zenith (accounts for refraction + solar disc radius)
   const zenithRad = 90.833 * DEG2RAD;
   const declinationRad =
     -23.44 * DEG2RAD * Math.cos(((2 * Math.PI) / 365) * (dayOfYear + 10));
@@ -61,15 +58,10 @@ export function formatHour(decimalHour: number): string {
   const totalMinutes = Math.round(decimalHour * 60);
   const hours24 = ((Math.floor(totalMinutes / 60) % 24) + 24) % 24;
   const minutes = ((totalMinutes % 60) + 60) % 60;
-  const suffix = hours24 >= 12 ? "PM" : "AM";
-  const hours12 = hours24 % 12 || 12;
-  return `${hours12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+  return formatClockTime(hours24, minutes);
 }
 
-/**
- * Returns the real current lunar phase in [0, 1), illumination fraction [0, 1],
- * screen-space clockwise rotation `tilt` (radians), and integer `parallacticDeg`.
- */
+/** phase in [0, 1), illumination in [0, 1], tilt in clockwise screen-space radians. */
 export function getLunarPhase(date = new Date()): {
   phase: number;
   illumination: number;
@@ -82,11 +74,10 @@ export function getLunarPhase(date = new Date()): {
     SYNODIC_MONTH_MS;
   const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2;
 
-  // Days since J2000.0 for low-precision Sun & Moon equatorial coordinates (Meeus)
+  // Low-precision Meeus Sun & Moon equatorial coordinates (days since J2000.0)
   const d = (date.getTime() - J2000_MS) / 86_400_000;
   const eps = (23.439 - 0.0000004 * d) * DEG2RAD;
 
-  // Sun equatorial (RA, Dec)
   const lSun = (280.46 + 0.9856474 * d) * DEG2RAD;
   const gSun = (357.528 + 0.9856003 * d) * DEG2RAD;
   const lambdaSun =
@@ -97,7 +88,6 @@ export function getLunarPhase(date = new Date()): {
   );
   const decSun = Math.asin(Math.sin(eps) * Math.sin(lambdaSun));
 
-  // Moon equatorial (RA, Dec)
   const lMoon = (218.316 + 13.176396 * d) * DEG2RAD;
   const mMoon = (134.963 + 13.064993 * d) * DEG2RAD;
   const fMoon = (93.272 + 13.22935 * d) * DEG2RAD;

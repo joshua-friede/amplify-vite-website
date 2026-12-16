@@ -14,24 +14,22 @@ export interface SettledItem {
   flipX: 1 | -1;
   depth: number;
   born: number;
-  /** Timestamp when an oldest settled item starts gently fading into the ground over 2.5s */
+  /** Timestamp when a retired item begins its 2.5s fade-out */
   retireAt?: number;
 }
 
-/** Shared horizontal ground parallax and gentle earth sway used across horizon, snow, and leaf litter */
 export function getGroundMotion(
   width: number,
   now: number,
-  staticOnly: boolean,
   pointerX: number,
 ): { parallax: number; sway: number } {
   return {
-    parallax: staticOnly ? 0 : (pointerX / (width || 1) - 0.5) * 14,
-    sway: staticOnly ? 0 : Math.sin(now * 0.00045) * 3,
+    parallax: (pointerX / (width || 1) - 0.5) * 14,
+    sway: Math.sin(now * 0.00045) * 3,
   };
 }
 
-/** Normalized 0..1 Gaussian bell for the right-side Red Aronia knoll */
+/** Normalized 0..1 Gaussian bump for the right-side aronia mound. */
 function getAroniaKnoll(x: number, width: number): number {
   const dx = (x - width * 0.9) / Math.max(150, width * 0.22);
   return Math.exp(-dx * dx * 1.8);
@@ -67,9 +65,9 @@ export function getSnowSurfaceY(
 ): number {
   const groundY = getFrontGroundY(x, width, height, parallax, sway);
   if (snowAccum <= 0.002) return groundY;
-  // Smooth two-stage ease: crisp dusting early, deepening into lush drifts for lingering visitors
+  // Ramp up quickly early, then build into deeper drifts (up to ~23px) over time
   const s = Math.pow(snowAccum, 0.85);
-  // Natural wind-sculpted drifts: fuller in sheltered hollows & by the oak, slightly leaner atop the aronia knoll
+  // Keep drifts slightly leaner atop the raised aronia mound
   const knollFactor = 1 - 0.32 * getAroniaKnoll(x, width);
   const driftWave =
     0.7 +
@@ -78,18 +76,16 @@ export function getSnowSurfaceY(
   return groundY - 23 * s * driftWave * knollFactor;
 }
 
-/** Clips flora cleanly along the undulating foreground earth / snow ridge so roots & stems sink into the hill */
 export function clipAboveGroundRidge(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   now: number,
-  staticOnly: boolean,
   pointerX: number,
   snowAccum = 0,
   insetY = 0,
 ) {
-  const { parallax, sway } = getGroundMotion(width, now, staticOnly, pointerX);
+  const { parallax, sway } = getGroundMotion(width, now, pointerX);
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(width, 0);
@@ -103,19 +99,18 @@ export function clipAboveGroundRidge(
   ctx.clip();
 }
 
-export function drawWoodlandHorizon(
+export function drawHorizon(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   now: number,
-  staticOnly: boolean,
   pointerX: number,
   palette: ScenePalette,
   season: Season,
   theme: Theme,
   snowAccum: number,
 ) {
-  const { parallax, sway } = getGroundMotion(width, now, staticOnly, pointerX);
+  const { parallax, sway } = getGroundMotion(width, now, pointerX);
 
   ctx.fillStyle = palette.horizonBack;
   ctx.beginPath();
@@ -142,7 +137,7 @@ export function drawWoodlandHorizon(
   ctx.closePath();
   ctx.fill();
 
-  // Smoothly emerging winter snow blanket along the foreground hill crest
+  // Winter snow blanket along the foreground hill crest
   if (season === "winter" && snowAccum > 0.002) {
     const isDark = theme === "dark";
     const s = Math.pow(snowAccum, 0.85);
@@ -157,12 +152,16 @@ export function drawWoodlandHorizon(
       ]);
     }
 
+    const traceRidge = (offsetY = 0) => {
+      topPts.forEach(([x, y], idx) => {
+        if (idx === 0) ctx.moveTo(x, y + offsetY);
+        else ctx.lineTo(x, y + offsetY);
+      });
+    };
+
     ctx.save();
     ctx.beginPath();
-    topPts.forEach(([x, y], idx) => {
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
+    traceRidge();
     for (let x = width + 24; x >= -24; x -= 24) {
       const groundY = getFrontGroundY(x, width, height, parallax, sway);
       ctx.lineTo(x, groundY + underDrop);
@@ -185,10 +184,7 @@ export function drawWoodlandHorizon(
     ctx.fill();
 
     ctx.beginPath();
-    topPts.forEach(([x, y], idx) => {
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
+    traceRidge();
     ctx.strokeStyle = isDark
       ? `rgba(242, 250, 255, ${(0.68 * vis).toFixed(3)})`
       : `rgba(255, 255, 255, ${(0.95 * vis).toFixed(3)})`;
@@ -198,11 +194,7 @@ export function drawWoodlandHorizon(
 
     if (!isDark) {
       ctx.beginPath();
-      topPts.forEach(([x, y], idx) => {
-        const sy = y + 3 + s * 3.2;
-        if (idx === 0) ctx.moveTo(x, sy);
-        else ctx.lineTo(x, sy);
-      });
+      traceRidge(3 + s * 3.2);
       ctx.strokeStyle = `rgba(110, 146, 186, ${(0.22 * vis).toFixed(3)})`;
       ctx.lineWidth = 2.4;
       ctx.stroke();
@@ -233,7 +225,6 @@ export function drawSettledGroundFlora(
   width: number,
   height: number,
   now: number,
-  staticOnly: boolean,
   pointerX: number,
   palette: ScenePalette,
   season: Season,
@@ -242,10 +233,10 @@ export function drawSettledGroundFlora(
   if (settled.length === 0 || (season !== "autumn" && season !== "spring")) {
     return;
   }
-  const { parallax, sway } = getGroundMotion(width, now, staticOnly, pointerX);
+  const { parallax, sway } = getGroundMotion(width, now, pointerX);
   const litterPalette = AUTUMN_LITTER_PALETTES[isDark ? "dark" : "light"];
 
-  // Prune fully faded retired items first, then draw oldest -> newest so fresh leaves rest atop weathered litter
+  // Draw oldest -> newest so fresh leaves rest atop weathered litter
   for (let i = settled.length - 1; i >= 0; i--) {
     const ret = settled[i].retireAt;
     if (ret !== undefined && now - ret >= 2500) {

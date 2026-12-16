@@ -35,16 +35,10 @@ export function SceneCanvas({
   const stateRef = useRef<SceneState>(createSceneState());
 
   useEffect(() => {
-    calmMotionRef.current = calmMotion;
-  }, [calmMotion]);
-
-  useEffect(() => {
-    onInspectRef.current = onInspect;
-  }, [onInspect]);
-
-  useEffect(() => {
     themeRef.current = theme;
-  }, [theme]);
+    calmMotionRef.current = calmMotion;
+    onInspectRef.current = onInspect;
+  }, [theme, calmMotion, onInspect]);
 
   useEffect(() => {
     seasonRef.current = season;
