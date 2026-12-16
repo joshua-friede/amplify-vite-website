@@ -1,4 +1,4 @@
-﻿import { getLunarPhase } from "../astronomy";
+import { getLunarPhase } from "../astronomy";
 import type { Season, Theme } from "../seasons";
 
 /** Shared sky coordinates for the Moon / Sun (used by both rendering and hover hit-testing) */

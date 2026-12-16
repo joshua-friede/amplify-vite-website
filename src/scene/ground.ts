@@ -1,4 +1,4 @@
-﻿import type { Season, Theme } from "../seasons";
+import type { Season, Theme } from "../seasons";
 import { drawOakLeafShape } from "./flora/burOak";
 import { AUTUMN_LITTER_PALETTES, type ScenePalette } from "./palettes";
 import { drawPetal } from "./particles";

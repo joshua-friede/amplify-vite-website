@@ -1,4 +1,4 @@
-﻿import type { Season, Theme } from "../../seasons";
+import type { Season, Theme } from "../../seasons";
 import { FLORA_PALETTES, type FloraPalette } from "../palettes";
 
 interface BranchSegment {

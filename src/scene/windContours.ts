@@ -1,4 +1,4 @@
-﻿import type { ScenePalette } from "./palettes";
+import type { ScenePalette } from "./palettes";
 
 export interface Ripple {
   x: number;

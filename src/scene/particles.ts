@@ -1,4 +1,4 @@
-﻿import type { Season } from "../seasons";
+import type { Season } from "../seasons";
 import type { BurOakModel } from "./flora/burOak";
 
 export interface Particle {
