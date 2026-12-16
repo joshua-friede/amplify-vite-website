@@ -1,5 +1,5 @@
-﻿import type { Season, Theme } from "../seasons";
-import { FLORA_PALETTES, type FloraPalette } from "./palettes";
+﻿import type { Season, Theme } from "../../seasons";
+import { FLORA_PALETTES, type FloraPalette } from "../palettes";
 
 /**
  * Elliptical Red Aronia leaf pivoting directly from its petiole base at (x, y)

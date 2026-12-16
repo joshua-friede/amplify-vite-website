@@ -4,8 +4,8 @@ import {
   drawBurOak,
   drawOakLeafShape,
   type BurOakModel,
-} from "./burOak";
-import { drawSkyCelestials, getCelestialPos } from "./celestials";
+} from "./flora/burOak";
+import { drawRedAronia, getRedAroniaBounds } from "./flora/redAronia";
 import {
   clipAboveGroundRidge,
   drawSettledGroundFlora,
@@ -19,7 +19,6 @@ import { SCENE_PALETTES } from "./palettes";
 import {
   createParticles,
   drawCrystalSnowflake,
-  drawDepthContours,
   drawFirefly,
   drawPetal,
   drawSeedFluff,
@@ -28,9 +27,9 @@ import {
   respawnAutumnLeaf,
   respawnSpringPetal,
   type Particle,
-  type Ripple,
 } from "./particles";
-import { drawRedAronia, getRedAroniaBounds } from "./redAronia";
+import { drawSky, getCelestialPos } from "./sky";
+import { drawWindContours, type Ripple } from "./windContours";
 
 export type SceneSubject = "oak" | "aronia" | "celestial";
 
@@ -303,20 +302,11 @@ export function stepAndRenderScene(
     horizonPointerX,
   );
 
-  // 0. Celestial sky layer
-  drawSkyCelestials(
-    ctx,
-    width,
-    height,
-    season,
-    theme,
-    now,
-    false,
-    pointerNormX,
-  );
+  // 0. Sky layer (Sun, Moon, stars, clouds)
+  drawSky(ctx, width, height, season, theme, now, false, pointerNormX);
 
   // 1. Far plane wind contours
-  drawDepthContours(
+  drawWindContours(
     ctx,
     width,
     height,
@@ -370,7 +360,7 @@ export function stepAndRenderScene(
   }
 
   // 4–5. Midground & near wind contours
-  drawDepthContours(
+  drawWindContours(
     ctx,
     width,
     height,
@@ -381,7 +371,7 @@ export function stepAndRenderScene(
     palette,
     "mid",
   );
-  drawDepthContours(
+  drawWindContours(
     ctx,
     width,
     height,

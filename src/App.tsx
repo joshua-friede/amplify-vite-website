@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./themes.css";
 import "./App.css";
 import {
+  formatHour,
+  getLunarPhase,
+  getLunarPhaseName,
+  getSolarTheme,
+  getSolarWindow,
+} from "./astronomy";
+import {
   ArrowUpRightIcon,
   ChannelIcon,
   CodeIcon,
@@ -12,19 +19,11 @@ import {
   ThemeIcon,
   type ChannelId,
 } from "./components/Icons";
-import {
-  InteractiveField,
-  type SceneSubject,
-} from "./components/InteractiveField";
+import { SceneCanvas, type SceneSubject } from "./components/SceneCanvas";
 import {
   formatCentralDateTime,
-  formatHour,
   getCurrentSeason,
-  getLunarPhase,
-  getLunarPhaseName,
   getNextSeason,
-  getSolarTheme,
-  getSolarWindow,
   SEASON_LABELS,
   type Season,
   type Theme,
@@ -255,7 +254,7 @@ function App() {
 
   return (
     <div className="viewport">
-      <InteractiveField
+      <SceneCanvas
         theme={theme}
         season={season}
         calmMotion={calmMotion}

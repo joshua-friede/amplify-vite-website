@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef } from "react";
 import type { Season, Theme } from "../seasons";
 import {
   applyClickImpulse,
@@ -14,19 +14,19 @@ import {
 
 export type { SceneSubject };
 
-interface InteractiveFieldProps {
+interface SceneCanvasProps {
   theme: Theme;
   season: Season;
   calmMotion?: boolean;
   onInspect?: (subject: SceneSubject | null) => void;
 }
 
-export function InteractiveField({
+export function SceneCanvas({
   theme,
   season,
   calmMotion = false,
   onInspect,
-}: InteractiveFieldProps) {
+}: SceneCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<Theme>(theme);
   const seasonRef = useRef<Season>(season);

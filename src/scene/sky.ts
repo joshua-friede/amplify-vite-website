@@ -1,4 +1,5 @@
-﻿import { getLunarPhase, type Season, type Theme } from "../seasons";
+﻿import { getLunarPhase } from "../astronomy";
+import type { Season, Theme } from "../seasons";
 
 /** Shared sky coordinates for the Moon / Sun (used by both rendering and hover hit-testing) */
 export function getCelestialPos(
@@ -211,7 +212,7 @@ function getMoonSprite(
 }
 
 /** Subtle celestial layer: Sun + wispy clouds (Day) or real-phase Moon + quiet stars (Night) */
-export function drawSkyCelestials(
+export function drawSky(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
