@@ -1,4 +1,4 @@
-import { getLunarPhase, type Season, type Theme } from "../../seasons";
+﻿import { getLunarPhase, type Season, type Theme } from "../seasons";
 
 /** Shared sky coordinates for the Moon / Sun (used by both rendering and hover hit-testing) */
 export function getCelestialPos(
@@ -18,7 +18,7 @@ let cachedMoonKey = "";
 let cachedMoonCanvas: HTMLCanvasElement | null = null;
 
 /**
- * Generates a semi-realistic near-side Moon texture once on a 128×128 offscreen canvas:
+ * Generates a semi-realistic near-side Moon texture once on a 128Ã—128 offscreen canvas:
  * real feathered lunar maria basins, subtle regolith grain, Tycho & Copernicus highlights,
  * spherical limb shading, and the exact live astronomical phase terminator.
  */

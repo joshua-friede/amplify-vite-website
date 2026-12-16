@@ -1,6 +1,7 @@
-import type { Season, Theme } from "../../seasons";
-import { drawOakLeafShape } from "../woodlandFlora";
-import { drawPetal, type SeasonPalette } from "./particles";
+﻿import type { Season, Theme } from "../seasons";
+import { drawOakLeafShape } from "./burOak";
+import { AUTUMN_LITTER_PALETTES, type ScenePalette } from "./palettes";
+import { drawPetal } from "./particles";
 
 export interface SettledItem {
   xFrac: number;
@@ -109,7 +110,7 @@ export function drawWoodlandHorizon(
   now: number,
   staticOnly: boolean,
   pointerX: number,
-  palette: SeasonPalette,
+  palette: ScenePalette,
   season: Season,
   theme: Theme,
   snowAccum: number,
@@ -211,9 +212,6 @@ export function drawWoodlandHorizon(
   }
 }
 
-const AUTUMN_LITTER_LIGHT = ["#9a6338", "#ab7d44", "#8a4d32", "#a26d3a"];
-const AUTUMN_LITTER_DARK = ["#946338", "#885032", "#9e773e", "#7d4630"];
-
 function lerpHexColor(hexA: string, hexB: string, t: number): string {
   const a = parseInt(hexA.slice(1), 16);
   const b = parseInt(hexB.slice(1), 16);
@@ -237,7 +235,7 @@ export function drawSettledGroundFlora(
   now: number,
   staticOnly: boolean,
   pointerX: number,
-  palette: SeasonPalette,
+  palette: ScenePalette,
   season: Season,
   isDark: boolean,
 ) {
@@ -245,7 +243,7 @@ export function drawSettledGroundFlora(
     return;
   }
   const { parallax, sway } = getGroundMotion(width, now, staticOnly, pointerX);
-  const litterPalette = isDark ? AUTUMN_LITTER_DARK : AUTUMN_LITTER_LIGHT;
+  const litterPalette = AUTUMN_LITTER_PALETTES[isDark ? "dark" : "light"];
 
   // Prune fully faded retired items first, then draw oldest -> newest so fresh leaves rest atop weathered litter
   for (let i = settled.length - 1; i >= 0; i--) {

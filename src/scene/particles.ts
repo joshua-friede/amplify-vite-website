@@ -1,5 +1,6 @@
-import type { Season, Theme } from "../../seasons";
-import type { BurOakModel } from "../woodlandFlora";
+﻿import type { Season } from "../seasons";
+import type { BurOakModel } from "./burOak";
+import type { ScenePalette } from "./palettes";
 
 export interface Ripple {
   x: number;
@@ -26,108 +27,6 @@ export interface Particle {
   /** Smooth 0..1 opacity ramp when a leaf detaches from inside the Bur Oak canopy */
   spawnFade: number;
 }
-
-export interface SeasonPalette {
-  contour: string;
-  contourAccent: string;
-  horizonBack: string;
-  horizonFront: string;
-  glowInner: string;
-  glowMid: string;
-  glowOuter: string;
-  particles: string[];
-}
-
-export const PALETTES: Record<Season, Record<Theme, SeasonPalette>> = {
-  spring: {
-    light: {
-      contour: "rgba(50, 94, 68, 0.08)",
-      contourAccent: "rgba(190, 77, 107, 0.2)",
-      horizonBack: "rgba(68, 122, 90, 0.1)",
-      horizonFront: "rgba(44, 90, 64, 0.14)",
-      glowInner: "rgba(217, 119, 140, 0.12)",
-      glowMid: "rgba(82, 152, 114, 0.05)",
-      glowOuter: "rgba(220, 232, 224, 0)",
-      particles: ["#ffffff", "#fce8ee", "#f6cfd9", "#fff7f9"],
-    },
-    dark: {
-      contour: "rgba(134, 186, 156, 0.06)",
-      contourAccent: "rgba(242, 158, 178, 0.18)",
-      horizonBack: "rgba(32, 62, 48, 0.28)",
-      horizonFront: "rgba(20, 40, 31, 0.42)",
-      glowInner: "rgba(242, 158, 178, 0.1)",
-      glowMid: "rgba(82, 183, 136, 0.04)",
-      glowOuter: "rgba(11, 19, 16, 0)",
-      particles: ["#ffffff", "#fae2e9", "#f2c2d0", "#fff5f8"],
-    },
-  },
-  summer: {
-    light: {
-      contour: "rgba(54, 96, 62, 0.08)",
-      contourAccent: "rgba(196, 124, 16, 0.2)",
-      horizonBack: "rgba(62, 112, 68, 0.1)",
-      horizonFront: "rgba(40, 82, 48, 0.14)",
-      glowInner: "rgba(234, 168, 46, 0.13)",
-      glowMid: "rgba(67, 148, 92, 0.05)",
-      glowOuter: "rgba(229, 226, 208, 0)",
-      particles: ["#c4820c", "#d99e16", "#4d9154", "#b87408"],
-    },
-    dark: {
-      contour: "rgba(130, 172, 138, 0.055)",
-      contourAccent: "rgba(244, 206, 98, 0.17)",
-      horizonBack: "rgba(24, 48, 34, 0.32)",
-      horizonFront: "rgba(14, 30, 21, 0.48)",
-      glowInner: "rgba(244, 206, 98, 0.1)",
-      glowMid: "rgba(116, 188, 102, 0.04)",
-      glowOuter: "rgba(9, 18, 14, 0)",
-      particles: ["#fde047", "#f4d35e", "#d9f99d", "#fbbf24"],
-    },
-  },
-  autumn: {
-    light: {
-      contour: "rgba(122, 68, 38, 0.085)",
-      contourAccent: "rgba(186, 78, 36, 0.22)",
-      horizonBack: "rgba(154, 88, 48, 0.12)",
-      horizonFront: "rgba(112, 58, 32, 0.16)",
-      glowInner: "rgba(218, 120, 56, 0.11)",
-      glowMid: "rgba(208, 150, 56, 0.045)",
-      glowOuter: "rgba(245, 239, 231, 0)",
-      particles: ["#b3542e", "#c48034", "#8e3a2b", "#c46e3b"],
-    },
-    dark: {
-      contour: "rgba(196, 142, 106, 0.06)",
-      contourAccent: "rgba(245, 158, 66, 0.18)",
-      horizonBack: "rgba(64, 34, 20, 0.3)",
-      horizonFront: "rgba(38, 20, 12, 0.44)",
-      glowInner: "rgba(245, 148, 66, 0.1)",
-      glowMid: "rgba(201, 78, 42, 0.04)",
-      glowOuter: "rgba(19, 13, 10, 0)",
-      particles: ["#f29940", "#df6b35", "#eab308", "#c84736"],
-    },
-  },
-  winter: {
-    light: {
-      contour: "rgba(44, 78, 118, 0.08)",
-      contourAccent: "rgba(38, 102, 174, 0.2)",
-      horizonBack: "rgba(74, 108, 146, 0.1)",
-      horizonFront: "rgba(50, 82, 118, 0.14)",
-      glowInner: "rgba(255, 255, 255, 0.24)",
-      glowMid: "rgba(125, 190, 245, 0.06)",
-      glowOuter: "rgba(207, 220, 233, 0)",
-      particles: ["#ffffff", "#ffffff", "#fcfdff", "#ffffff"],
-    },
-    dark: {
-      contour: "rgba(148, 184, 222, 0.055)",
-      contourAccent: "rgba(147, 197, 253, 0.17)",
-      horizonBack: "rgba(24, 42, 68, 0.3)",
-      horizonFront: "rgba(14, 26, 44, 0.46)",
-      glowInner: "rgba(147, 197, 253, 0.09)",
-      glowMid: "rgba(94, 234, 212, 0.035)",
-      glowOuter: "rgba(8, 13, 23, 0)",
-      particles: ["#ffffff", "#f8fbff", "#f2f7ff", "#ffffff"],
-    },
-  },
-};
 
 /** Shared Photinus pyralis flash cycle so firefly movement & glow stay locked in sync */
 export function getFireflyCycle(
@@ -555,7 +454,7 @@ export function drawDepthContours(
   staticOnly: boolean,
   pointer: { x: number; y: number; active: boolean },
   ripples: Ripple[],
-  palette: SeasonPalette,
+  palette: ScenePalette,
   plane: "far" | "mid" | "near",
 ) {
   const spec = DEPTH_PLANES[plane];
