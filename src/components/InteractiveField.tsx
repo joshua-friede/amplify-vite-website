@@ -1078,12 +1078,16 @@ function getSnowSurfaceY(
 ): number {
   const groundY = getFrontGroundY(x, width, height, parallax, sway);
   if (snowAccum <= 0.002) return groundY;
-  const s = snowAccum * (2 - snowAccum);
+  // Smooth two-stage ease: crisp dusting early, deepening into lush drifts for lingering visitors
+  const s = Math.pow(snowAccum, 0.85);
+  // Natural wind-sculpted drifts: fuller in sheltered hollows & by the oak, slightly leaner atop the aronia knoll
+  const knollDx = (x - width * 0.9) / Math.max(150, width * 0.22);
+  const knollFactor = 1 - 0.32 * Math.exp(-knollDx * knollDx * 1.8);
   const driftWave =
-    0.74 +
-    0.26 * Math.sin((x + parallax) * 0.0085 + 1.1) +
-    0.12 * Math.cos((x + parallax) * 0.019);
-  return groundY - 13 * s * driftWave;
+    0.7 +
+    0.3 * Math.sin((x + parallax) * 0.0085 + 1.1) +
+    0.14 * Math.cos((x + parallax) * 0.019);
+  return groundY - 23 * s * driftWave * knollFactor;
 }
 
 function drawWoodlandHorizon(
@@ -1129,9 +1133,10 @@ function drawWoodlandHorizon(
   // Smoothly emerging winter snow blanket along the foreground hill crest (starts at exact 0 opacity — zero pop-in)
   if (season === "winter" && snowAccum > 0.002) {
     const isDark = theme === "dark";
-    const s = snowAccum * (2 - snowAccum);
-    const maxLift = 13 * s;
-    const underDrop = 14 + 10 * s;
+    const s = Math.pow(snowAccum, 0.85);
+    const vis = Math.min(1, snowAccum * 1.65);
+    const maxLift = 24 * s;
+    const underDrop = 16 + 14 * s;
     const topPts: [number, number][] = [];
     for (let x = -24; x <= width + 24; x += 24) {
       topPts.push([
@@ -1156,12 +1161,12 @@ function drawWoodlandHorizon(
     const gradBot = height - 18;
     const grad = ctx.createLinearGradient(0, gradTop, 0, gradBot);
     if (isDark) {
-      grad.addColorStop(0, `rgba(226, 240, 255, ${(0.56 * s).toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(176, 206, 236, ${(0.34 * s).toFixed(3)})`);
+      grad.addColorStop(0, `rgba(230, 243, 255, ${(0.64 * vis).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(182, 212, 240, ${(0.4 * vis).toFixed(3)})`);
       grad.addColorStop(1, "rgba(130, 166, 204, 0)");
     } else {
-      grad.addColorStop(0, `rgba(255, 255, 255, ${(0.92 * s).toFixed(3)})`);
-      grad.addColorStop(0.6, `rgba(248, 252, 255, ${(0.64 * s).toFixed(3)})`);
+      grad.addColorStop(0, `rgba(255, 255, 255, ${(0.95 * vis).toFixed(3)})`);
+      grad.addColorStop(0.6, `rgba(248, 252, 255, ${(0.72 * vis).toFixed(3)})`);
       grad.addColorStop(1, "rgba(228, 239, 250, 0)");
     }
     ctx.fillStyle = grad;
@@ -1174,21 +1179,21 @@ function drawWoodlandHorizon(
       else ctx.lineTo(x, y);
     });
     ctx.strokeStyle = isDark
-      ? `rgba(240, 248, 255, ${(0.62 * s).toFixed(3)})`
-      : `rgba(255, 255, 255, ${(0.92 * s).toFixed(3)})`;
-    ctx.lineWidth = 1.2 + s * 1.1;
+      ? `rgba(242, 250, 255, ${(0.68 * vis).toFixed(3)})`
+      : `rgba(255, 255, 255, ${(0.95 * vis).toFixed(3)})`;
+    ctx.lineWidth = 1.2 + s * 1.4;
     ctx.lineCap = "round";
     ctx.stroke();
 
     if (!isDark) {
       ctx.beginPath();
       topPts.forEach(([x, y], idx) => {
-        const sy = y + 3 + s * 2.5;
+        const sy = y + 3 + s * 3.2;
         if (idx === 0) ctx.moveTo(x, sy);
         else ctx.lineTo(x, sy);
       });
-      ctx.strokeStyle = `rgba(110, 146, 186, ${(0.2 * s).toFixed(3)})`;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = `rgba(110, 146, 186, ${(0.22 * vis).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
     }
 
@@ -1233,16 +1238,21 @@ function drawSettledGroundFlora(
   const sway = staticOnly ? 0 : Math.sin(now * 0.00045) * 3;
   const litterPalette = isDark ? AUTUMN_LITTER_DARK : AUTUMN_LITTER_LIGHT;
 
+  // Prune fully faded retired items first, then draw oldest -> newest so fresh leaves rest atop weathered litter
   for (let i = settled.length - 1; i >= 0; i--) {
-    const item = settled[i];
-    let retireFade = 1;
-    if (item.retireAt !== undefined) {
-      retireFade = Math.max(0, 1 - (now - item.retireAt) / 2500);
-      if (retireFade <= 0.01) {
-        settled.splice(i, 1);
-        continue;
-      }
+    const ret = settled[i].retireAt;
+    if (ret !== undefined && now - ret >= 2500) {
+      settled.splice(i, 1);
     }
+  }
+
+  for (let i = 0; i < settled.length; i++) {
+    const item = settled[i];
+    const retireFade =
+      item.retireAt !== undefined
+        ? Math.max(0, 1 - (now - item.retireAt) / 2500)
+        : 1;
+    if (retireFade <= 0.01) continue;
 
     const x = item.xFrac * width;
     const groundY = getFrontGroundY(x, width, height, parallax, sway);
@@ -1894,20 +1904,40 @@ export function InteractiveField({
                   const upperEdgeY = segY - wHere * 0.44;
 
                   if (
-                    Math.abs(p.y - upperEdgeY) <= Math.max(3.5, wHere * 0.34)
+                    Math.abs(p.y - upperEdgeY) <= Math.max(4.5, wHere * 0.4)
                   ) {
                     const curTgt = bTgt[sIdx] ?? 0;
                     if (curTgt < 1) {
-                      bTgt[sIdx] = Math.min(1, curTgt + 0.16);
-                      // Gently bleed a touch of dusting across the vertex into connected parent/child limbs
+                      // Gradual branch-by-branch snowfall that keeps deepening over longer visits
+                      const step = 0.15 * (1 - 0.55 * curTgt);
+                      bTgt[sIdx] = Math.min(1, curTgt + step);
+                      // Subtle dusting bleed across the fork vertex into connected parent/child limbs
                       if (
                         seg.parentIdx !== undefined &&
                         (bTgt[seg.parentIdx] ?? 0) < 1
                       ) {
+                        const pCur = bTgt[seg.parentIdx] ?? 0;
                         bTgt[seg.parentIdx] = Math.min(
                           1,
-                          (bTgt[seg.parentIdx] ?? 0) + 0.06,
+                          pCur + 0.055 * (1 - 0.55 * pCur),
                         );
+                      }
+                      if (seg.hasChildren) {
+                        for (
+                          let cIdx = sIdx + 1;
+                          cIdx < oak.segments.length;
+                          cIdx++
+                        ) {
+                          if (oak.segments[cIdx].parentIdx === sIdx) {
+                            const cCur = bTgt[cIdx] ?? 0;
+                            if (cCur < 1) {
+                              bTgt[cIdx] = Math.min(
+                                1,
+                                cCur + 0.045 * (1 - 0.55 * cCur),
+                              );
+                            }
+                          }
+                        }
                       }
                       p.meltProgress = 0.01;
                       caught = true;
@@ -1929,11 +1959,12 @@ export function InteractiveField({
                   p.x <= aBaseX + 20 * aScale &&
                   p.y >= aBaseY - 155 * aScale &&
                   p.y <= aBaseY - 22 * aScale &&
-                  Math.random() < 0.035 * dt
+                  Math.random() < 0.013 * dt
                 ) {
+                  const aCur = aroniaSnowTargetRef.current;
                   aroniaSnowTargetRef.current = Math.min(
                     1,
-                    aroniaSnowTargetRef.current + 0.14,
+                    aCur + 0.07 * (1 - 0.55 * aCur),
                   );
                   p.meltProgress = 0.01;
                 }
@@ -1959,7 +1990,32 @@ export function InteractiveField({
               gParallax,
               gSway,
             );
-            const targetOffset = 2 + ((p.phase * 7.3) % 10);
+            const settled = settledRef.current;
+            // Gently mound fresh leaves upward (up to ~11px) where leaf litter is already dense
+            let pileLift = 0;
+            if (
+              activeSeason === "autumn" &&
+              settled.length > 0 &&
+              p.y > groundY - 42
+            ) {
+              const xFracNow = p.x / (width || 1);
+              const pileRadius = 46 / (width || 1);
+              let localCount = 0;
+              for (let k = 0; k < settled.length; k++) {
+                if (
+                  settled[k].retireAt === undefined &&
+                  Math.abs(settled[k].xFrac - xFracNow) < pileRadius
+                ) {
+                  localCount++;
+                  if (localCount >= 14) break;
+                }
+              }
+              pileLift = Math.min(11, localCount * 0.78);
+            }
+            const targetOffset =
+              activeSeason === "autumn"
+                ? 2 + ((p.phase * 9.7) % 13) - pileLift
+                : 2 + ((p.phase * 7.3) % 10);
             const targetY = groundY + targetOffset;
             const distToGround = targetY - p.y;
 
@@ -1970,8 +2026,7 @@ export function InteractiveField({
               p.vx *= damp;
               p.vy = Math.max(0.14 * p.depth, p.vy * damp);
             } else if (distToGround <= 0) {
-              const cap = activeSeason === "autumn" ? 160 : 110;
-              const settled = settledRef.current;
+              const cap = activeSeason === "autumn" ? 320 : 185;
               if (p.x >= 0 && p.x <= width) {
                 const landingFlutter =
                   activeSeason === "autumn"
@@ -2085,9 +2140,11 @@ export function InteractiveField({
           );
           if (!staticOnly && p.meltProgress === 0 && p.y >= surfaceY + 2) {
             if (snowTargetRef.current < 1) {
+              // Responsive early dusting, then gradually deepens over minutes for lingering visitors
+              const cur = snowTargetRef.current;
               snowTargetRef.current = Math.min(
                 1,
-                snowTargetRef.current + 0.018,
+                cur + 0.012 * (1 - 0.56 * cur),
               );
             }
             p.y = -pad;

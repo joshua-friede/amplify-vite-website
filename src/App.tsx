@@ -518,8 +518,9 @@ function App() {
     if (subject === "aronia") return "Aronia arbutifolia";
     if (subject === "celestial") {
       if (theme === "dark") {
-        const { phase } = getLunarPhase();
-        return getLunarPhaseName(phase);
+        const { phase, parallacticDeg } = getLunarPhase();
+        const sign = parallacticDeg > 0 ? "+" : parallacticDeg < 0 ? "−" : "";
+        return `${getLunarPhaseName(phase)} · ${sign}${Math.abs(parallacticDeg)}° parallactic`;
       }
       return `Sun · ${formatHour(sunriseHour)} – ${formatHour(sunsetHour)}`;
     }

@@ -583,9 +583,9 @@ function addBranchSnowDustingPath(
   const uEnd = seg.hasChildren ? 1 : 0.96;
   const steps = 8;
 
-  // Keep polygon body rasterizable (>= ~1.7px total height) even during early accumulation;
-  // callers fade onset smoothly via per-branch alpha instead of collapsing to sub-pixel height.
-  const thickScale = 0.58 + 0.42 * smooth;
+  // Keep polygon body rasterizable (>= ~1.7px total height) even during early accumulation,
+  // then plump into a richer snow cushion (up to ~7.2px on thick boughs) for lingering visitors.
+  const thickScale = 0.42 + 0.58 * smooth;
 
   const topPts: [number, number][] = [];
   const botPts: [number, number][] = [];
@@ -624,14 +624,14 @@ function addBranchSnowDustingPath(
       0.06 * Math.cos(u * Math.PI * 4.6 + segIdx * 3.4);
 
     const dustAbove =
-      Math.max(1.25, Math.min(4.4, Math.max(1.75, wHere * 0.28)) * thickScale) *
+      Math.max(1.25, Math.min(7.2, Math.max(2.3, wHere * 0.42)) * thickScale) *
       slopeFactor *
       naturalWave *
       endEnv;
     const dustBelow = Math.max(0.55, dustAbove * 0.24) * endEnv;
 
     // Pure vertical upper rim so meeting fork limbs share the exact same vertical edge
-    const rimY = py - wHere * (0.42 - smooth * 0.12);
+    const rimY = py - wHere * (0.42 - smooth * 0.14);
     topPts.push([px, rimY - dustAbove]);
     botPts.push([px, rimY + dustBelow]);
   }
@@ -1391,14 +1391,14 @@ export function drawRedAronia(
           0.26 * Math.sin(f * Math.PI * 3.1 + i * 2.1) +
           0.14 * Math.cos(f * Math.PI * 5.2 + i * 3.4);
         const thick =
-          (stemW * 0.65 + 1.6) *
-          (0.55 + 0.45 * smoothStemSnow) *
+          (stemW * 1.05 + 2.6) *
+          (0.45 + 0.55 * smoothStemSnow) *
           angleW *
           clump *
           (0.32 + env * 0.68);
-        const rimY = sy - stemW * (0.42 - smoothStemSnow * 0.2);
+        const rimY = sy - stemW * (0.42 - smoothStemSnow * 0.22);
         topPts.push([sx, rimY - thick]);
-        botPts.push([sx, rimY + 0.55]);
+        botPts.push([sx, rimY + 0.6]);
       }
 
       ctx.fillStyle = pal.snow;

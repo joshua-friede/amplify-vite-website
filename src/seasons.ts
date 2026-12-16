@@ -166,6 +166,7 @@ export function getLunarPhase(date = new Date()): {
   phase: number;
   illumination: number;
   tilt: number;
+  parallacticDeg: number;
 } {
   const elapsed = date.getTime() - REF_NEW_MOON_MS;
   const phase =
@@ -230,7 +231,8 @@ export function getLunarPhase(date = new Date()): {
       : brightLimbFromUp + Math.PI / 2,
   );
 
-  return { phase, illumination, tilt };
+  const parallacticDeg = Math.round(normRad(q) / DEG2RAD);
+  return { phase, illumination, tilt, parallacticDeg };
 }
 
 export function getLunarPhaseName(phase: number): string {
