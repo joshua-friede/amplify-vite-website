@@ -224,14 +224,23 @@ export function getLunarPhase(date = new Date()): {
 
   // Bright limb clockwise angle from screen Up is (q - chi).
   // Sprite renders waxing lit right (+π/2) and waning lit left (-π/2).
+  // Near exact Full/New Moon, chi swings rapidly north/south of the ecliptic; smoothly blend
+  // to the true parallactic angle q so lunar maria never spin sideways on Full Moon night.
+  const parallactic = normRad(q);
   const brightLimbFromUp = q - chi;
-  const tilt = normRad(
+  const limbTilt = normRad(
     phase <= 0.5
       ? brightLimbFromUp - Math.PI / 2
       : brightLimbFromUp + Math.PI / 2,
   );
+  const edgeDist = Math.min(illumination, 1 - illumination);
+  const blendRaw = Math.min(1, Math.max(0, (edgeDist - 0.01) / 0.07));
+  const limbWeight = blendRaw * blendRaw * (3 - 2 * blendRaw);
+  const tilt = normRad(
+    parallactic + normRad(limbTilt - parallactic) * limbWeight,
+  );
 
-  const parallacticDeg = Math.round(normRad(q) / DEG2RAD);
+  const parallacticDeg = Math.round(parallactic / DEG2RAD);
   return { phase, illumination, tilt, parallacticDeg };
 }
 
