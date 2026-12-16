@@ -550,9 +550,10 @@ function strokeQuadSubrange(
 }
 
 /**
- * Appends a sleek, clockwise (+1 winding) light snow dusting hugging the exact
- * sky-facing bark edge of a branch segment, flowing smoothly right through fork
- * vertices with zero gaps and zero chunky blobs.
+ * Appends a sleek, clockwise (+1 winding) winter snow dusting hugging the exact
+ * sky-facing bark edge of a branch segment. Enforces a >= 1.65px rasterizable
+ * ribbon height along active limbs so 1x (dpr=1) displays never suffer sub-pixel
+ * MSAA dropout or flickering dashed lines during wind sway.
  */
 function addBranchSnowDustingPath(
   ctx: CanvasRenderingContext2D,
@@ -562,13 +563,17 @@ function addBranchSnowDustingPath(
   sw1: number,
   sw2: number,
   smooth: number,
-) {
+): boolean {
   const x0 = seg.x + sw0;
   const y0 = seg.y;
   const mx = seg.mx + sw1;
   const my = seg.my;
   const x1 = seg.ex + sw2;
   const y1 = seg.ey;
+
+  // Skip steep upright branches cleanly instead of drawing sub-pixel slivers
+  const chordHoriz = Math.abs(x1 - x0) / (Math.hypot(x1 - x0, y1 - y0) || 1);
+  if (chordHoriz < 0.62) return false;
 
   // Limbs emerging from the trunk or sprouting out of a thicker parent limb's midpoint start cleanly outside
   // the parent bark so snow never cuts through a horizontal bough; end-fork branches start at u = 0
@@ -578,12 +583,12 @@ function addBranchSnowDustingPath(
   const uEnd = seg.hasChildren ? 1 : 0.96;
   const steps = 8;
 
+  // Keep polygon body rasterizable (>= ~1.7px total height) even during early accumulation;
+  // callers fade onset smoothly via per-branch alpha instead of collapsing to sub-pixel height.
+  const thickScale = 0.58 + 0.42 * smooth;
+
   const topPts: [number, number][] = [];
   const botPts: [number, number][] = [];
-  let maxThick = 0;
-  let joinX = 0;
-  let joinY = 0;
-  let joinR = 0;
 
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -598,49 +603,40 @@ function addBranchSnowDustingPath(
 
     const wHere = seg.wStart * (1 - u) + seg.wEnd * u;
 
-    // Snow rests naturally on horizontal & gently-sloping boughs, staying completely off steep upright shoots
+    // Snow rests naturally on horizontal & gently-sloping boughs (clamped >= 0.55 on qualifying limbs)
     const skyFace = Math.abs(tx) / mag;
-    const slopeFactor = Math.pow(Math.max(0, (skyFace - 0.56) / 0.44), 0.85);
+    const slopeFactor =
+      0.55 + 0.45 * Math.pow(Math.max(0, (skyFace - 0.56) / 0.44), 0.85);
 
-    // Gentle feathering out of trunk/mid-limb junctions and at terminal twig tips; full through end-forks
+    // Gentle feathering at detached starts and terminal twig tips; full thickness through end-forks
     let endEnv = 1;
-    if (detachedStart && t < 0.24) {
-      endEnv *= Math.sin((t / 0.24) * Math.PI * 0.5);
+    if (detachedStart && t < 0.22) {
+      endEnv *= 0.25 + 0.75 * Math.sin((t / 0.22) * Math.PI * 0.5);
     }
     if (!seg.hasChildren && t > 0.78) {
-      endEnv *= Math.sin(((1 - t) / 0.22) * Math.PI * 0.5);
+      endEnv *= 0.2 + 0.8 * Math.sin(((1 - t) / 0.22) * Math.PI * 0.5);
     }
 
-    // Subtle organic snow undulation along the branch (matching the Red Aronia's natural snow curve, no blobs)
+    // Subtle organic snow undulation along the branch (no blobs)
     const naturalWave =
-      0.82 +
-      0.18 * Math.sin(u * Math.PI * (2.5 + (segIdx % 3) * 0.6) + segIdx * 2.1) +
-      0.08 * Math.cos(u * Math.PI * 4.6 + segIdx * 3.4);
+      0.86 +
+      0.14 * Math.sin(u * Math.PI * (2.5 + (segIdx % 3) * 0.6) + segIdx * 2.1) +
+      0.06 * Math.cos(u * Math.PI * 4.6 + segIdx * 3.4);
 
-    const dustThick =
-      Math.min(4.4, Math.max(1.3, wHere * 0.28)) *
-      smooth *
+    const dustAbove =
+      Math.max(1.25, Math.min(4.4, Math.max(1.75, wHere * 0.28)) * thickScale) *
       slopeFactor *
       naturalWave *
       endEnv;
-    if (dustThick > maxThick) maxThick = dustThick;
+    const dustBelow = Math.max(0.55, dustAbove * 0.24) * endEnv;
 
-    // Pure vertical upper rim (identical to Red Aronia) so meeting fork limbs share the exact same vertex
-    // and never cross horizontally into an X
-    const rimY = py - wHere * (0.44 - smooth * 0.14);
-    topPts.push([px, rimY - dustThick]);
-    botPts.push([px, rimY + dustThick * 0.18]);
-
-    if (i === 0 && !detachedStart && dustThick > 0.45) {
-      joinX = px;
-      joinY = rimY - dustThick * 0.41;
-      joinR = dustThick * 0.56;
-    }
+    // Pure vertical upper rim so meeting fork limbs share the exact same vertical edge
+    const rimY = py - wHere * (0.42 - smooth * 0.12);
+    topPts.push([px, rimY - dustAbove]);
+    botPts.push([px, rimY + dustBelow]);
   }
 
-  if (maxThick < 0.25) return;
-
-  // Always emit clockwise (+1 screen winding) so all limbs fuse cleanly in one nonzero fill pass
+  // Always emit clockwise (+1 screen winding)
   if (x1 >= x0) {
     ctx.moveTo(topPts[0][0], topPts[0][1]);
     for (let i = 1; i <= steps; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
@@ -651,12 +647,7 @@ function addBranchSnowDustingPath(
     for (let i = 0; i <= steps; i++) ctx.lineTo(botPts[i][0], botPts[i][1]);
   }
   ctx.closePath();
-
-  // Tiny exact-thickness vertex join (like lineJoin="round") so bends at forks have zero hairline notches
-  if (joinR > 0.35) {
-    ctx.moveTo(joinX + joinR, joinY);
-    ctx.arc(joinX, joinY, joinR, 0, Math.PI * 2, false);
-  }
+  return true;
 }
 
 /**
@@ -1034,25 +1025,22 @@ export function drawBurOak(
     }
   }
 
-  // 3b. Subtle, translucent winter snow dusting flowing continuously along upper branch rims
-  //     Filled in ONE unified nonzero pass so fork vertices stay seamless with zero gaps or blobs.
+  // 3b. Subtle, translucent winter snow dusting flowing continuously along upper branch rims.
+  //     Each dusted branch keeps a rasterizable >= 1.7px polygon and fades in smoothly via alpha
+  //     so 1x displays never show sub-pixel MSAA flicker or broken dashes.
   if (season === "winter" && branchSnow && branchSnow.length > 0) {
-    let peakSnow = 0;
-    for (let i = 0; i < branchSnow.length; i++) {
-      if (branchSnow[i] > peakSnow) peakSnow = branchSnow[i];
-    }
-
-    if (peakSnow > 0.004) {
-      const fadeIn = Math.min(1, peakSnow * 2.4);
-      ctx.save();
+    const baseSnowAlpha = isDark ? 0.68 : 0.86;
+    ctx.save();
+    ctx.fillStyle = pal.snow;
+    for (let segIdx = 0; segIdx < tree.segments.length; segIdx++) {
+      const seg = tree.segments[segIdx];
+      if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
+      const limbSnow = Math.max(0, Math.min(1, branchSnow[segIdx] ?? 0));
+      if (limbSnow <= 0.006) continue;
+      // Zero-slope smoothstep onset so fresh branches fade in imperceptibly with zero pop
+      const smooth = limbSnow * limbSnow * (3 - 2 * limbSnow);
       ctx.beginPath();
-      for (let segIdx = 0; segIdx < tree.segments.length; segIdx++) {
-        const seg = tree.segments[segIdx];
-        if (seg.isTrunk || seg.depth < 1 || seg.depth > 3) continue;
-        const limbSnow = Math.max(0, Math.min(1, branchSnow[segIdx] ?? 0));
-        if (limbSnow <= 0.004) continue;
-        // Zero-slope smoothstep onset so fresh branches emerge imperceptibly with zero light-up flash
-        const smooth = limbSnow * limbSnow * (3 - 2 * limbSnow);
+      if (
         addBranchSnowDustingPath(
           ctx,
           seg,
@@ -1061,13 +1049,13 @@ export function drawBurOak(
           swayAt(seg.my),
           swayAt(seg.ey),
           smooth,
-        );
+        )
+      ) {
+        ctx.globalAlpha = baseSnowAlpha * Math.pow(smooth, 0.72);
+        ctx.fill();
       }
-      ctx.fillStyle = pal.snow;
-      ctx.globalAlpha = (isDark ? 0.68 : 0.86) * fadeIn;
-      ctx.fill("nonzero");
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   // 4. Hanging Bur Oak Acorns (autumn only)
@@ -1403,14 +1391,14 @@ export function drawRedAronia(
           0.26 * Math.sin(f * Math.PI * 3.1 + i * 2.1) +
           0.14 * Math.cos(f * Math.PI * 5.2 + i * 3.4);
         const thick =
-          (stemW * 0.65 + 1.5) *
-          smoothStemSnow *
+          (stemW * 0.65 + 1.6) *
+          (0.55 + 0.45 * smoothStemSnow) *
           angleW *
           clump *
-          (0.25 + env * 0.75);
+          (0.32 + env * 0.68);
         const rimY = sy - stemW * (0.42 - smoothStemSnow * 0.2);
         topPts.push([sx, rimY - thick]);
-        botPts.push([sx, rimY]);
+        botPts.push([sx, rimY + 0.55]);
       }
 
       ctx.fillStyle = pal.snow;

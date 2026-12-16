@@ -895,10 +895,9 @@ function drawSkyCelestials(
       ctx.fill();
     }
 
-    // 2. Real astronomical lunar phase + subtle lunar maria texture & glow biased to lit limb
-    const { phase, illumination } = getLunarPhase();
+    // 2. Real astronomical lunar phase, real parallactic sky tilt & lit-limb glow
+    const { phase, illumination, tilt: moonTilt } = getLunarPhase();
     const moonR = width < 640 ? 16 : 22;
-    const moonTilt = -0.2;
     const haloStrength = 0.06 + Math.pow(illumination, 0.85) * 0.74;
     const litDir = phase <= 0.5 ? 1 : -1;
     const litShift = litDir * (1 - illumination) * moonR * 0.45;

@@ -92,7 +92,7 @@ export function getSolarWindow(date = new Date()): {
 
   const clamped = Math.max(-1, Math.min(1, cosHourAngle));
   const halfDayHours = (Math.acos(clamped) * 180) / (Math.PI * 15);
-  const solarNoon = clock.isDst ? 12.93 : 11.93;
+  const solarNoon = clock.isDst ? 13 : 12;
 
   return {
     sunriseHour: solarNoon - halfDayHours,
@@ -143,22 +143,94 @@ export function formatHour(decimalHour: number): string {
 }
 
 const REF_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
+const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
 const SYNODIC_MONTH_MS = 29.53058867 * 86_400_000;
+const DEG2RAD = Math.PI / 180;
+// Generic US Central Time meridian (UTC-6 = 90°W) at mid-US latitude (40°N)
+const SITE_LAT_RAD = 40 * DEG2RAD;
+const SITE_LON_DEG = -90;
+
+function normRad(a: number): number {
+  let r = (a + Math.PI) % (Math.PI * 2);
+  if (r < 0) r += Math.PI * 2;
+  return r - Math.PI;
+}
 
 /**
- * Returns the real current lunar phase in [0, 1) and illumination fraction [0, 1]:
- * 0 = New Moon, 0.25 = First Quarter, 0.5 = Full Moon, 0.75 = Last Quarter.
+ * Returns the real current lunar phase in [0, 1), illumination fraction [0, 1],
+ * and real sky-space clockwise rotation `tilt` (radians) combining the bright-limb
+ * position angle toward the Sun and the observer's parallactic angle as the Moon
+ * arcs across the sky from rise to set.
  */
 export function getLunarPhase(date = new Date()): {
   phase: number;
   illumination: number;
+  tilt: number;
 } {
   const elapsed = date.getTime() - REF_NEW_MOON_MS;
   const phase =
     (((elapsed % SYNODIC_MONTH_MS) + SYNODIC_MONTH_MS) % SYNODIC_MONTH_MS) /
     SYNODIC_MONTH_MS;
   const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2;
-  return { phase, illumination };
+
+  // Days since J2000.0 for low-precision Sun & Moon equatorial coordinates (Meeus)
+  const d = (date.getTime() - J2000_MS) / 86_400_000;
+  const eps = (23.439 - 0.0000004 * d) * DEG2RAD;
+
+  // Sun equatorial (RA, Dec)
+  const lSun = (280.46 + 0.9856474 * d) * DEG2RAD;
+  const gSun = (357.528 + 0.9856003 * d) * DEG2RAD;
+  const lambdaSun =
+    lSun + (1.915 * Math.sin(gSun) + 0.02 * Math.sin(2 * gSun)) * DEG2RAD;
+  const raSun = Math.atan2(
+    Math.cos(eps) * Math.sin(lambdaSun),
+    Math.cos(lambdaSun),
+  );
+  const decSun = Math.asin(Math.sin(eps) * Math.sin(lambdaSun));
+
+  // Moon equatorial (RA, Dec)
+  const lMoon = (218.316 + 13.176396 * d) * DEG2RAD;
+  const mMoon = (134.963 + 13.064993 * d) * DEG2RAD;
+  const fMoon = (93.272 + 13.22935 * d) * DEG2RAD;
+  const lambdaMoon = lMoon + 6.289 * Math.sin(mMoon) * DEG2RAD;
+  const betaMoon = 5.128 * Math.sin(fMoon) * DEG2RAD;
+  const raMoon = Math.atan2(
+    Math.sin(lambdaMoon) * Math.cos(eps) - Math.tan(betaMoon) * Math.sin(eps),
+    Math.cos(lambdaMoon),
+  );
+  const decMoon = Math.asin(
+    Math.sin(betaMoon) * Math.cos(eps) +
+      Math.cos(betaMoon) * Math.sin(eps) * Math.sin(lambdaMoon),
+  );
+
+  // Position angle of the Moon's bright limb (eastward from celestial north)
+  const dRa = raSun - raMoon;
+  const chi = Math.atan2(
+    Math.cos(decSun) * Math.sin(dRa),
+    Math.sin(decSun) * Math.cos(decMoon) -
+      Math.cos(decSun) * Math.sin(decMoon) * Math.cos(dRa),
+  );
+
+  // Parallactic angle q at observer's local sidereal time (tilts lunar north from zenith)
+  const gmstDeg = 280.46061837 + 360.98564736629 * d;
+  const lst = (gmstDeg + SITE_LON_DEG) * DEG2RAD;
+  const hourAngle = lst - raMoon;
+  const q = Math.atan2(
+    Math.sin(hourAngle),
+    Math.tan(SITE_LAT_RAD) * Math.cos(decMoon) -
+      Math.sin(decMoon) * Math.cos(hourAngle),
+  );
+
+  // Bright limb clockwise angle from screen Up is (q - chi).
+  // Sprite renders waxing lit right (+π/2) and waning lit left (-π/2).
+  const brightLimbFromUp = q - chi;
+  const tilt = normRad(
+    phase <= 0.5
+      ? brightLimbFromUp - Math.PI / 2
+      : brightLimbFromUp + Math.PI / 2,
+  );
+
+  return { phase, illumination, tilt };
 }
 
 export function getLunarPhaseName(phase: number): string {
