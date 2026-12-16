@@ -1,11 +1,11 @@
 {
   "name": "Josh Friede",
   "short_name": "Josh Friede",
-  "description": "Personal landing page of Josh Friede, Software Engineer.",
+  "description": "Personal website of Josh Friede.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
-  "theme_color": "#0f172a",
+  "theme_color": "#0d1422",
   "icons": [
     {
       "src": "/favicon.svg",

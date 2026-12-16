@@ -1244,6 +1244,17 @@ function drawAroniaBerryCluster(
   ctx.restore();
 }
 
+/** Shared Red Aronia anchor & responsive scale (used by rendering, hover hit-testing, and snow catch) */
+export function getRedAroniaBounds(w: number, h: number) {
+  const isMobile = w < 720;
+  const scale = isMobile
+    ? Math.max(0.85, w / 460)
+    : Math.min(1.45, Math.max(1.05, w / 980));
+  const baseX = isMobile ? w * 0.9 : w * 0.89;
+  const baseY = h - 50;
+  return { baseX, baseY, scale };
+}
+
 /** Graceful arching Red Aronia (Aronia arbutifolia) in the lower-right foreground */
 export function drawRedAronia(
   ctx: CanvasRenderingContext2D,
@@ -1259,16 +1270,10 @@ export function drawRedAronia(
   const pal = FLORA_PALETTES[season][theme];
   const layer = theme === "dark" ? 0.54 : 0.76;
   const t = staticOnly ? 0 : now * 0.001;
-  const isMobile = w < 720;
-  const scale = isMobile
-    ? Math.max(0.85, w / 460)
-    : Math.min(1.45, Math.max(1.05, w / 980));
+  const { baseX, baseY, scale } = getRedAroniaBounds(w, h);
   const sway = staticOnly
     ? 0
     : Math.sin(t * 1.2 + 1.8) * 3 + (pointerNormX - 0.5) * -10;
-
-  const baseX = isMobile ? w * 0.9 : w * 0.89;
-  const baseY = h - 50;
 
   const stems: { p: [number, number][]; w: number }[] = [
     {
