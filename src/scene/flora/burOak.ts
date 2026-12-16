@@ -411,7 +411,7 @@ function strokeQuadSubrange(
   ctx.stroke();
 }
 
-/** Enforces >= ~1.7px ribbon height and clockwise (+1) winding so 1x displays don't suffer sub-pixel MSAA flicker during wind sway. */
+/** Upper-rim snow ribbon for one branch; keeps >= ~1.7px height so 1x displays rasterize cleanly. */
 function addBranchSnowDustingPath(
   ctx: CanvasRenderingContext2D,
   seg: BranchSegment,
@@ -428,7 +428,7 @@ function addBranchSnowDustingPath(
   const x1 = seg.ex + sw2;
   const y1 = seg.ey;
 
-  // Skip steep upright branches to avoid sub-pixel slivers
+  // Only dust horizontal and gently sloped branches
   const chordHoriz = Math.abs(x1 - x0) / (Math.hypot(x1 - x0, y1 - y0) || 1);
   if (chordHoriz < 0.62) return false;
 
@@ -801,7 +801,7 @@ export function drawBurOak(
     }
   }
 
-  // Wood silhouette: root flare + trunk + branches in one nonzero pass (avoids alpha overlap seams)
+  // Wood silhouette (root flare, trunk, and branches in one fill)
   ctx.save();
   ctx.fillStyle = pal.bark;
   ctx.globalAlpha = 0.84 * layer;
@@ -876,7 +876,7 @@ export function drawBurOak(
     }
   }
 
-  // Fade snow via per-branch alpha (not sub-pixel thickness) to prevent 1x MSAA flicker
+  // Winter branch snow
   if (season === "winter" && branchSnow && branchSnow.length > 0) {
     const baseSnowAlpha = isDark ? 0.68 : 0.86;
     ctx.save();

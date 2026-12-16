@@ -120,8 +120,8 @@ export function getLunarPhase(date = new Date()): {
       Math.sin(decMoon) * Math.cos(hourAngle),
   );
 
-  // Near exact Full/New Moon, chi swings north/south of the ecliptic; blend smoothly
-  // to the true parallactic angle q so lunar maria never spin sideways on Full Moon night.
+  // Near Full/New Moon, bright-limb angle chi becomes ill-conditioned across the ecliptic;
+  // blend to parallactic angle q.
   const parallactic = normRad(q);
   const brightLimbFromUp = q - chi;
   const limbTilt = normRad(
